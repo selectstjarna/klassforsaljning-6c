@@ -9,7 +9,7 @@ export const CONFIG = {
   // Swish-numret betalningarna går till, bara siffror: 0701234567
   swishNummer: "0704419104",
   // Namnet som Swish visar för numret, så att föräldrarna ser att det är rätt.
-  swishNamn: "",
+  swishNamn: "Joel Wikström",
 
   klass: "6C",
 };
