@@ -4,7 +4,8 @@
   "type": "module",
   "scripts": {
     "test": "node tests/schema.test.mjs supabase/schema.sql",
-    "serve": "python3 -m http.server 8765 --directory web"
+    "serve": "python3 -m http.server 8765 --directory web",
+    "scenarier": "python3 tests/webb/kor.py"
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.6.1"

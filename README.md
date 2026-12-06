@@ -6,6 +6,7 @@ En beställningssida för det som blev kvar efter 6C:s julmarknad. Föräldrar l
 - `web/admin.html` – adminsidan: ordrar, packlista, lager och priser, avstämning av barnnamn
 - `supabase/schema.sql` – databasen: tabeller, regler, priser och startdata
 - `tests/schema.test.mjs` – testar databasen lokalt (`npm install && npm test`)
+- `tests/SCENARIER.md` – testscenarier i klartext; `tests/webb/` kör dem i en webbläsare på dator- och mobilstorlek (`npm run scenarier`, kräver Python och Playwright)
 
 ## Demoläge
 
