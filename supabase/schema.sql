@@ -480,6 +480,22 @@ select l.artikel || '-' || m.nyckel, l.artikel, m.namn, l.antal, m.nr
 from lager l join motiv m on m.nyckel = l.nyckel
 on conflict (id) do nothing;
 
+-- Gruppbild för kakformarna: stämpel och utstickare bredvid varandra.
+update prisgrupp set bild = 'img/kakformar-set.jpg', bildtext = 'Stämpel och utstickare, här S:t Matteus kyrka. Stämpeln är spegelvänd så att motivet blir rättvänt på kakan.'
+where id = 'kakformar' and bild is null;
+
+-- Etiketterna säljs som 10-pack med blandade motiv: 200 st blir 20 pack.
+-- Fördelningen av stjärnor (4) och band (13) mellan varianterna är preliminär.
+insert into variant (id, artikel_id, motiv, antal_totalt, sortering, bild) values
+  ('etiketter',             'etiketter',      '',           20, 1, null),
+  ('julstjarna-sackvav',    'julstjarna',     'Säckväv',     2, 1, 'img/julstjarna-sackvav.jpg'),
+  ('julstjarna-sadelgjord', 'julstjarna',     'Sadelgjord',  2, 2, 'img/julstjarna-sadelgjord.jpg'),
+  ('elefantstjarna',        'elefantstjarna', '',            5, 1, 'img/elefantstjarna.jpg'),
+  ('band-smalt',            'band',           '4 cm brett, 2 m långt',    7, 1, 'img/band-smalt.jpg'),
+  ('band-brett',            'band',           '6 cm brett, 2,5 m långt',  6, 2, 'img/band-brett.jpg')
+on conflict (id) do nothing;
+
+-- Fotona läggs in sist, när alla varianter finns.
 -- Foton per motiv. De mörka hängena av Stadsbiblioteket och Koppartälten är framräknade
 -- från de ljusa (de mörka är slutsålda), så att alla bilder ser likadana ut.
 update variant set bild = f.bild
@@ -531,18 +547,3 @@ from (values
   ('coasters-tak-t-banan', 'img/coasters-tak-t-banan.jpg')
 ) as f(id, bild)
 where variant.id = f.id and variant.bild is null;
-
--- Gruppbild för kakformarna: stämpel och utstickare bredvid varandra.
-update prisgrupp set bild = 'img/kakformar-set.jpg', bildtext = 'Stämpel och utstickare, här S:t Matteus kyrka. Stämpeln är spegelvänd så att motivet blir rättvänt på kakan.'
-where id = 'kakformar' and bild is null;
-
--- Etiketterna säljs som 10-pack med blandade motiv: 200 st blir 20 pack.
--- Fördelningen av stjärnor (4) och band (13) mellan varianterna är preliminär.
-insert into variant (id, artikel_id, motiv, antal_totalt, sortering, bild) values
-  ('etiketter',             'etiketter',      '',           20, 1, null),
-  ('julstjarna-sackvav',    'julstjarna',     'Säckväv',     2, 1, 'img/julstjarna-sackvav.jpg'),
-  ('julstjarna-sadelgjord', 'julstjarna',     'Sadelgjord',  2, 2, 'img/julstjarna-sadelgjord.jpg'),
-  ('elefantstjarna',        'elefantstjarna', '',            5, 1, 'img/elefantstjarna.jpg'),
-  ('band-smalt',            'band',           '4 cm brett, 2 m långt',    7, 1, 'img/band-smalt.jpg'),
-  ('band-brett',            'band',           '6 cm brett, 2,5 m långt',  6, 2, 'img/band-brett.jpg')
-on conflict (id) do nothing;

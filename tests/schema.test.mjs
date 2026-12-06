@@ -20,6 +20,7 @@ await db.exec(`
   grant execute on all functions in schema auth to anon, authenticated;
 `);
 await db.exec(schema);
+ok((await db.query("select count(*)::int n from variant where bild is null")).rows[0].n === 0, "alla varianter har foto redan efter första körningen");
 await db.exec(schema); // ska gå att köra två gånger
 ok(true, "schemat kördes två gånger");
 {

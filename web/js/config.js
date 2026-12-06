@@ -7,7 +7,7 @@ export const CONFIG = {
   supabaseAnonKey: "sb_publishable_vVvomFS8esch80BbkI25nw_qNLTUQ-W",
 
   // Swish-numret betalningarna går till, bara siffror: 0701234567
-  swishNummer: "",
+  swishNummer: "0704419104",
   // Namnet som Swish visar för numret, så att föräldrarna ser att det är rätt.
   swishNamn: "",
 
