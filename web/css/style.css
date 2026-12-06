@@ -187,7 +187,7 @@ table.grid { width: 100%; border-collapse: collapse; font-variant-numeric: tabul
 .kort-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; margin-bottom: 26px; }
 .kort { display: flex; flex-direction: column; text-align: left; padding: 0; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); overflow: hidden; cursor: pointer; font: inherit; color: inherit; transition: box-shadow .15s, transform .15s; }
 .kort:hover { box-shadow: 0 6px 18px rgba(0, 0, 0, .08); transform: translateY(-1px); }
-.kort img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; display: block; background: var(--head); }
+.kort img { width: 100%; aspect-ratio: 1; object-fit: cover; display: block; background: var(--head); }
 .kort-text { display: grid; gap: 3px; padding: 10px 12px 12px; }
 .kort-text b { font-size: 16px; }
 .kort-pris { font-weight: 700; color: var(--accent); font-variant-numeric: tabular-nums; }
