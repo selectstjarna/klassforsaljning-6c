@@ -65,12 +65,12 @@ Förväntat
 
 Steg
 1. Lägger 3 hängen, ljusa och mörka blandade, och sedan ett fjärde.
-2. Lägger 5 glasunderlägg och sedan ett sjätte.
+2. Lägger glasunderlägg ett i taget upp till 6, runda och takformade blandat.
 3. Lägger 2 hängen och 1 kakform.
 
 Förväntat
 - 3 hängen kostar 120 kr och 4 kostar 165 kr.
-- 5 glasunderlägg ger ett felmeddelande, och kassans knapp går inte att trycka på. 6 glasunderlägg kostar 180 kr, oavsett om de är runda eller takformade.
+- Glasunderlägg kostar 45 kr styck, 4 för 150 kr och 6 för 180 kr, oavsett form. 5 kostar 195 kr, och då föreslår sidan ett sjätte eftersom det blir billigare.
 - Kakformar räknas inte ihop med hängen: 2 hängen och 1 kakform kostar 90 + 45 kr.
 - Ett tips visas när det lönar sig att ta ett till.
 

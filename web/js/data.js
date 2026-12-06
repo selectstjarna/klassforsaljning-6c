@@ -24,6 +24,8 @@ export function startKatalog() {
   const nivaer = [
     { prisgrupp: "hangen", antal: 1, pris_ore: 4500 },
     { prisgrupp: "hangen", antal: 3, pris_ore: 12000 },
+    { prisgrupp: "coasters", antal: 1, pris_ore: 4500 },
+    { prisgrupp: "coasters", antal: 4, pris_ore: 15000 },
     { prisgrupp: "coasters", antal: 6, pris_ore: 18000 },
     { prisgrupp: "kakformar", antal: 1, pris_ore: 4500 },
     { prisgrupp: "kakformar", antal: 3, pris_ore: 12000 },
@@ -33,15 +35,15 @@ export function startKatalog() {
     { prisgrupp: "band", antal: 1, pris_ore: 3500 },
   ];
   const artiklar = [
-    { id: "ljusa", matris: true, namn: "Ljusa hängen", beskrivning: "Julgranshängen i björkplywood med Vasastansmotiv.", prisgrupp: "hangen", sortering: 10, synlig: true, bild: null },
-    { id: "morka", matris: true, namn: "Mörka hängen", beskrivning: "Julgranshängen i MDF med Vasastansmotiv.", prisgrupp: "hangen", sortering: 20, synlig: true, bild: null },
-    { id: "coasters-runda", matris: true, namn: "Runda glasunderlägg", beskrivning: "Runda glasunderlägg i plywood med graverat motiv.", prisgrupp: "coasters", sortering: 30, synlig: true, bild: null },
-    { id: "coasters-tak", matris: true, namn: "Takformade glasunderlägg", beskrivning: "Takformade glasunderlägg i plywood med graverat motiv.", prisgrupp: "coasters", sortering: 35, synlig: true, bild: null },
+    { id: "ljusa", matris: true, namn: "Ljusa hängen", beskrivning: "Julgranshänge i ljus björkplywood, med rött band.", prisgrupp: "hangen", sortering: 10, synlig: true, bild: null },
+    { id: "morka", matris: true, namn: "Mörka hängen", beskrivning: "Julgranshänge i mörk MDF, med rött band.", prisgrupp: "hangen", sortering: 20, synlig: true, bild: null },
+    { id: "coasters-runda", matris: true, namn: "Runda glasunderlägg", beskrivning: "Runt glasunderlägg i björkplywood. Graverat med byggnaden, dess namn, arkitekt och årtal.", prisgrupp: "coasters", sortering: 30, synlig: true, bild: null },
+    { id: "coasters-tak", matris: true, namn: "Takformade glasunderlägg", beskrivning: "Glasunderlägg i björkplywood, utskuret efter byggnadens takprofil. Graverat med namn, arkitekt och årtal.", prisgrupp: "coasters", sortering: 35, synlig: true, bild: null },
     { id: "kakformar", matris: true, namn: "Kakformar", beskrivning: "3D-printad pepparkaksform i två delar: utstickaren skär ut kakan och stämpeln trycker in motivet.", prisgrupp: "kakformar", sortering: 40, synlig: true, bild: null },
-    { id: "etiketter", namn: "Etiketter, 10-pack", beskrivning: "10 paketetiketter med blandade Vasastansmotiv.", prisgrupp: "etiketter", sortering: 50, synlig: true, bild: null },
-    { id: "julstjarna", namn: "Julstjärna", beskrivning: "Flätad stjärna av jute med snöre att hänga upp den i.", prisgrupp: "stjarnor", sortering: 60, synlig: true, bild: null },
-    { id: "elefantstjarna", namn: "Stjärnhänge med elefant", beskrivning: "Röd pappersstjärna med vit elefant och rött band att hänga upp den i, i cellofanpåse.", prisgrupp: "elefant", sortering: 65, synlig: true, bild: null },
-    { id: "band", namn: "Luciaband / hårband", beskrivning: "Rött sidenband att ha som luciaband eller hårband.", prisgrupp: "band", sortering: 70, synlig: true, bild: null },
+    { id: "etiketter", namn: "Etiketter, 10-pack", beskrivning: "10 paketetiketter med blandade motiv, God Jul-text och snöre.", prisgrupp: "etiketter", sortering: 50, synlig: true, bild: null },
+    { id: "julstjarna", namn: "Julstjärna", beskrivning: "Flätad stjärna av jute, med snöre att hänga upp den i.", prisgrupp: "stjarnor", sortering: 60, synlig: true, bild: null },
+    { id: "elefantstjarna", namn: "Stjärnhänge med elefant", beskrivning: "Röd pappersstjärna med vit elefant och rött band, i cellofanpåse.", prisgrupp: "elefant", sortering: 65, synlig: true, bild: null },
+    { id: "band", namn: "Luciaband / hårband", beskrivning: "Rött sidenband att ha som luciaband eller i håret.", prisgrupp: "band", sortering: 70, synlig: true, bild: null },
   ];
   // Foton per motiv. Samma lista finns i schema.sql.
   const FOTON = {

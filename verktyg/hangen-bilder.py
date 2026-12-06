@@ -6,6 +6,7 @@
 import sys
 from PIL import Image, ImageOps, ImageEnhance, ImageFilter
 import numpy as np
+from bildstil import spara
 
 UP = "/mnt/user-data/uploads/"
 UT = "/home/claude/klassforsaljning-6c/web/img/"
@@ -16,7 +17,7 @@ def ladda(fil, rotera=0):
     if rotera: im = im.rotate(rotera, expand=True)
     a = np.asarray(im).astype(np.float32)
     ref = np.median(a.reshape(-1, 3), axis=0)
-    a = np.clip(a * (PAPPER / ref), 0, 255)
+    a = np.maximum(a * (PAPPER / ref), 0)  # klipps först i bildstil.tona, så att högdagrarna finns kvar
     return a
 
 def tramask(a):
@@ -56,10 +57,7 @@ def kvadrat(a, box, namn, marginal=1.16, xgrans=None):
         g0, g1 = xgrans[0] - sx0, xgrans[1] - sx0
         if g0 > 0: ut[:, :g0] = papper
         if g1 < sida: ut[:, g1:] = papper
-    im = Image.fromarray(ut.astype(np.uint8)).resize((600, 600), Image.LANCZOS)
-    im = ImageEnhance.Contrast(im).enhance(1.06)
-    im.save(UT + namn, quality=84, optimize=True, progressive=True)
-    return im
+    spara(ut, UT + namn)
 
 def lab(a):
     # Enkel färgöverföring i ett avkorrelerat rum (Reinhard-varianten med lαβ i logaritm).
@@ -111,7 +109,7 @@ for fil, nyckel in PAR.items():
         bw = int((x1 - x0) * 1.12); bh = int(bw * 3 / 4)
         cx, cy = (x0 + x1) // 2, (y0 + y1) // 2 - int((y1 - y0) * 0.08)
         ruta = (max(0, cx - bw // 2), max(0, cy - bh // 2), min(w, cx + bw // 2), min(a.shape[0], cy + bh // 2))
-        Image.fromarray(a.astype(np.uint8)).crop(ruta).resize((1200, 900), Image.LANCZOS).save(UT + "hangen-jamforelse.jpg", quality=84, optimize=True, progressive=True)
+        spara(a[ruta[1]:ruta[3], ruta[0]:ruta[2]], UT + "hangen-jamforelse.jpg", storlek=(1200, 900))
 
 # Riktigt MDF-hänge att hämta färgen från.
 mdf = ladda("5c911dfd-image.jpg"); mdf = mdf[:, mdf.shape[1] // 2:]
@@ -129,5 +127,5 @@ n = len(gjorda); ark = Image.new("RGB", (9 * 200, ((n + 8) // 9) * 200 + 450), "
 for i, g in enumerate(sorted(gjorda, key=lambda s: (s.split("-", 1)[1], s))):
     ark.paste(Image.open(UT + g + ".jpg").resize((200, 200)), ((i % 9) * 200, (i // 9) * 200))
 ark.paste(Image.open(UT + "hangen-jamforelse.jpg").resize((600, 450)), (0, ((n + 8) // 9) * 200))
-ark.save("/home/claude/tools/shots/hangen-ark.jpg", quality=80)
+ark.save("/tmp/ark/hangen-ark.jpg", quality=80)
 print(sorted(gjorda))

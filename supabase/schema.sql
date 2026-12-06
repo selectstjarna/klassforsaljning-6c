@@ -397,6 +397,8 @@ on conflict (id) do nothing;
 insert into prisniva (prisgrupp, antal, pris_ore) values
   ('hangen',     1,  4500),
   ('hangen',     3, 12000),
+  ('coasters',   1,  4500),
+  ('coasters',   4, 15000),
   ('coasters',   6, 18000),
   ('kakformar',  1,  4500),
   ('kakformar',  3, 12000),
@@ -407,15 +409,15 @@ insert into prisniva (prisgrupp, antal, pris_ore) values
 on conflict (prisgrupp, antal) do nothing;
 
 insert into artikel (id, namn, beskrivning, prisgrupp, sortering, synlig, matris) values
-  ('ljusa',          'Ljusa hängen',             'Julgranshängen i björkplywood med Vasastansmotiv.',     'hangen',    10, true, true),
-  ('morka',          'Mörka hängen',             'Julgranshängen i MDF med Vasastansmotiv.',              'hangen',    20, true, true),
-  ('coasters-runda', 'Runda glasunderlägg',      'Runda glasunderlägg i plywood med graverat motiv.',     'coasters',  30, true, true),
-  ('coasters-tak',   'Takformade glasunderlägg', 'Takformade glasunderlägg i plywood med graverat motiv.', 'coasters', 35, true, true),
+  ('ljusa',          'Ljusa hängen',             'Julgranshänge i ljus björkplywood, med rött band.',     'hangen',    10, true, true),
+  ('morka',          'Mörka hängen',             'Julgranshänge i mörk MDF, med rött band.',              'hangen',    20, true, true),
+  ('coasters-runda', 'Runda glasunderlägg',      'Runt glasunderlägg i björkplywood. Graverat med byggnaden, dess namn, arkitekt och årtal.',     'coasters',  30, true, true),
+  ('coasters-tak',   'Takformade glasunderlägg', 'Glasunderlägg i björkplywood, utskuret efter byggnadens takprofil. Graverat med namn, arkitekt och årtal.', 'coasters', 35, true, true),
   ('kakformar',      'Kakformar',                '3D-printad pepparkaksform i två delar: utstickaren skär ut kakan och stämpeln trycker in motivet.',            'kakformar', 40, true, true),
-  ('etiketter',      'Etiketter, 10-pack',       '10 paketetiketter med blandade Vasastansmotiv.',        'etiketter', 50, true, false),
-  ('julstjarna',     'Julstjärna',               'Flätad stjärna av jute med snöre att hänga upp den i.', 'stjarnor',  60, true, false),
-  ('elefantstjarna', 'Stjärnhänge med elefant',  'Röd pappersstjärna med vit elefant och rött band att hänga upp den i, i cellofanpåse.', 'elefant', 65, true, false),
-  ('band',           'Luciaband / hårband',      'Rött sidenband att ha som luciaband eller hårband.',    'band',      70, true, false)
+  ('etiketter',      'Etiketter, 10-pack',       '10 paketetiketter med blandade motiv, God Jul-text och snöre.',        'etiketter', 50, true, false),
+  ('julstjarna',     'Julstjärna',               'Flätad stjärna av jute, med snöre att hänga upp den i.', 'stjarnor',  60, true, false),
+  ('elefantstjarna', 'Stjärnhänge med elefant',  'Röd pappersstjärna med vit elefant och rött band, i cellofanpåse.', 'elefant', 65, true, false),
+  ('band',           'Luciaband / hårband',      'Rött sidenband att ha som luciaband eller i håret.',    'band',      70, true, false)
 on conflict (id) do nothing;
 
 -- Lagret enligt inventeringen 6 december, per artikel och motiv.

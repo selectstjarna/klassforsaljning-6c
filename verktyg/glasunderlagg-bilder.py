@@ -3,6 +3,7 @@
 from PIL import Image, ImageOps, ImageEnhance
 import numpy as np
 from scipy import ndimage
+from bildstil import spara
 
 UP = "/mnt/user-data/uploads/"
 UT = "/home/claude/klassforsaljning-6c/web/img/"
@@ -23,7 +24,7 @@ for fil, form, nyckel, rot in FOTON:
     if rot: im = im.rotate(rot, expand=True)
     a = np.asarray(im).astype(np.float32)
     papper = np.median(np.concatenate([a[:40].reshape(-1, 3), a[-40:].reshape(-1, 3), a[:, :40].reshape(-1, 3), a[:, -40:].reshape(-1, 3)]), axis=0)
-    a = np.clip(a * (PAPPER / papper), 0, 255)
+    a = np.maximum(a * (PAPPER / papper), 0)
     r, g, b = a[..., 0], a[..., 1], a[..., 2]
     # Underlägget är varmare än pappret: r - b klart större.
     mask = (r - b) > 12
@@ -42,10 +43,8 @@ for fil, form, nyckel, rot in FOTON:
     pad = max(0, -sx0, -sy0, sx0 + sida - w, sy0 + sida - h)
     ap = np.pad(a, ((pad, pad), (pad, pad), (0, 0)), mode="edge")
     duk = ap[sy0 + pad:sy0 + pad + sida, sx0 + pad:sx0 + pad + sida]
-    ut = Image.fromarray(duk.astype(np.uint8)).resize((600, 600), Image.LANCZOS)
-    ut = ImageEnhance.Contrast(ut).enhance(1.08)
     namn = f"coasters-{form}-{nyckel}"
-    ut.save(UT + namn + ".jpg", quality=84, optimize=True, progressive=True)
+    spara(duk, UT + namn + ".jpg")
     gjorda.append(namn)
 
 ark = Image.new("RGB", (9 * 200, 2 * 200), "white")
@@ -53,5 +52,5 @@ for i, g in enumerate(sorted(gjorda)):
     rad = 0 if "runda" in g else 1
     kol = sorted([x for x in gjorda if (("runda" in x) == (rad == 0))]).index(g)
     ark.paste(Image.open(UT + g + ".jpg").resize((200, 200)), (kol * 200, rad * 200))
-ark.save("/home/claude/tools/shots/glasunderlagg-ark.jpg", quality=80)
+ark.save("/tmp/ark/glasunderlagg-ark.jpg", quality=80)
 print(sorted(gjorda))

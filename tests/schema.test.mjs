@@ -58,8 +58,12 @@ ok(await pris("hangen", 1) === 4500, "1 hänge 45 kr");
 ok(await pris("hangen", 3) === 12000, "3 hängen 120 kr");
 ok(await pris("hangen", 4) === 16500, "4 hängen 165 kr");
 ok(await pris("hangen", 6) === 24000, "6 hängen 240 kr");
-ok(await pris("coasters", 6) === 18000, "6 coasters 180 kr");
-ok(await pris("coasters", 7) === null, "7 glasunderlägg går inte");
+ok(await pris("coasters", 1) === 4500, "1 glasunderlägg 45 kr");
+ok(await pris("coasters", 4) === 15000, "4 glasunderlägg 150 kr");
+ok(await pris("coasters", 5) === 19500, "5 glasunderlägg 150 + 45 = 195 kr");
+ok(await pris("coasters", 6) === 18000, "6 glasunderlägg 180 kr");
+ok(await pris("coasters", 8) === 27000, "8 glasunderlägg 180 + 90 = 270 kr (billigare än 4 + 4)");
+ok(await pris("coasters", 10) === 33000, "10 glasunderlägg 180 + 150 = 330 kr");
 ok(await pris("kakformar", 3) === 12000, "3 kakformar 120 kr");
 ok(await pris("etiketter", 2) === 13000, "två 10-pack etiketter 130 kr");
 
@@ -81,10 +85,13 @@ ok(r.rows?.[0]?.epost === "anna@x.se" && r.rows[0].barn.length === 1, "profil sp
 r = await as("anna", "select * from lagg_bestallning('Maja Ek', $1::jsonb)", [JSON.stringify([
   { variant_id: "ljusa-stadsbiblioteket", antal: 2 }, { variant_id: "kakformar-norra-tornen", antal: 2 }, { variant_id: "coasters-runda-koppartalten", antal: 4 }, { variant_id: "coasters-tak-koppartalten", antal: 2 }])]);
 const o1 = r.rows?.[0];
-ok(o1 && o1.summa_ore === 9000 + 9000 + 18000 && o1.rabatt_ore === 0, "2 hängen + 2 kakformar blandas inte: 90 + 90 + 180 = 360 kr (" + (o1 ? o1.summa_ore : r.error) + ")");
+ok(o1 && o1.summa_ore === 9000 + 9000 + 18000 && o1.rabatt_ore === 9000, "2 hängen + 2 kakformar blandas inte: 90 + 90 + 180 = 360 kr, rabatt 90 kr på glasunderläggen (" + (o1 ? o1.summa_ore + "/" + o1.rabatt_ore : r.error) + ")");
 ok(/^[A-HJKMNP-Z2-9]{4}$/.test(o1?.ordernummer || ""), "ordernummer " + o1?.ordernummer);
+// En prisgrupp som bara säljs i paket: tillfälligt bara 6-pack för glasunderläggen.
+await db.exec("reset role; delete from prisniva where prisgrupp = 'coasters' and antal < 6");
 r = await as("anna", "select * from lagg_bestallning('Maja Ek', $1::jsonb)", [JSON.stringify([{ variant_id: "coasters-runda-koppartalten", antal: 3 }, { variant_id: "coasters-tak-koppartalten", antal: 2 }])]);
-ok(/Glasunderlägg går inte/.test(err(r)), "5 glasunderlägg nekas: " + err(r));
+ok(/Glasunderlägg går inte/.test(err(r)), "5 st nekas när bara 6-pack finns: " + err(r));
+await db.exec("reset role; insert into prisniva (prisgrupp, antal, pris_ore) values ('coasters', 1, 4500), ('coasters', 4, 15000)");
 r = await as("anna", "select * from lagg_bestallning('Maja Ek', $1::jsonb)", [JSON.stringify([{ variant_id: "ljusa-stadsbiblioteket", antal: 99 }])]);
 ok(/bara 98 kvar/.test(err(r)), "överbeställning nekas: " + err(r));
 await db.exec("reset role; update artikel set synlig = false where id = 'band'");

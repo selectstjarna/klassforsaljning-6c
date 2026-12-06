@@ -72,9 +72,9 @@ const synligaVarianter = a => sorterade(katalog.varianter.filter(v => v.artikel_
 // med prisgrupperna som rubriker över sina kolumner.
 function blandtext(g, artiklar, nivaer) {
   const minsta = Math.min(...nivaer.map(n => n.antal));
-  const namn = artiklar.map(a => a.namn.toLowerCase()).join(", ").replace(/, ([^,]*)$/, " och $1");
+  const namn = artiklar.map(a => kortNamn(a, g).toLowerCase()).join(", ").replace(/, ([^,]*)$/, " och $1");
   if (!nivaer.some(n => n.antal === 1)) return `${g.namn} säljs ${minsta} st åt gången${artiklar.length > 1 ? `, blanda ${namn} och motiven` : ", blanda motiven"} som du vill.`;
-  if (artiklar.length > 1) return `${g.namn}: priset räknas på ${namn} tillsammans, så du kan blanda fritt.`;
+  if (artiklar.length > 1) return `${g.namn}: ${namn} räknas ihop i priset, så du kan blanda fritt.`;
   return "";
 }
 
@@ -94,8 +94,9 @@ function matris(artiklar) {
   }
   const motiv = [];
   for (const a of artiklar) for (const v of synligaVarianter(a)) if (!motiv.includes(v.motiv)) motiv.push(v.motiv);
-  const note = artiklar.map(a => `<b>${esc(a.namn)}:</b> ${esc(a.beskrivning)}`).join(" ") + " "
-    + grupper.map(g => esc(blandtext(g, g.artiklar, katalog.nivaer.filter(n => n.prisgrupp === g.id)))).filter(Boolean).join(" ");
+  // Beskrivningarna står redan på korten ovanför; här bara det som gäller priset.
+  const note = grupper.map(g => esc(blandtext(g, g.artiklar, katalog.nivaer.filter(n => n.prisgrupp === g.id)))).filter(Boolean).join(" ")
+    + " Välj motiv med plusknapparna.";
   const rader = motiv.map(m => {
     const celler = grupper.map((g, gi) => g.artiklar.map((a, ai) => {
       const v = katalog.varianter.find(x => x.artikel_id === a.id && x.motiv === m && x.synlig);
@@ -170,7 +171,8 @@ function landning(artiklar) {
       <span class="hint">${esc(a.beskrivning)}</span><span class="kort-info">${esc(info)}</span></span></button>`;
   }).join("");
   return `<section class="hero"><h2>Julsaker med Vasastansmotiv</h2>
-    <p>Det här blev kvar efter 6C:s julmarknad. Beställ här, betala med Swish och få varorna med ditt barn till skolan. Överskottet går till klassresan.</p>
+    <p>Julgranshängen, glasunderlägg och pepparkaksformar med byggnader från Vasastan, och lite till paketen och granen. Det här blev kvar efter 6C:s julmarknad, och allt överskott går till klassresan.</p>
+    <ol class="sa-gar-det-till"><li><span><b>Välj</b> motiv och antal nedan.</span></li><li><span><b>Betala</b> med Swish när du har beställt.</span></li><li><span><b>Få varorna</b> med ditt barn till skolan.</span></li></ol>
     <p><button type="button" class="btn primary" data-a="gatill" data-id="bestall">Börja beställa</button></p></section>
     <div class="kort-grid">${kort}</div>`;
 }

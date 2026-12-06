@@ -208,7 +208,11 @@ table.grid { width: 100%; border-collapse: collapse; font-variant-numeric: tabul
 .hero { padding: 18px 0 14px; }
 .hero h2 { font-size: clamp(24px, 5vw, 32px); line-height: 1.1; margin-bottom: 8px; text-wrap: balance; }
 .hero p { max-width: 60ch; color: var(--muted); font-size: 16px; }
-.hero p + p { margin-top: 12px; }
+.hero p + p, .hero ol + p { margin-top: 14px; }
+.sa-gar-det-till { list-style: none; counter-reset: steg; display: flex; flex-wrap: wrap; gap: 6px 22px; padding: 0; margin: 14px 0 0; font-size: 14.5px; }
+.sa-gar-det-till li { counter-increment: steg; display: flex; align-items: center; gap: 8px; }
+.sa-gar-det-till li::before { content: counter(steg); width: 22px; height: 22px; border-radius: 50%; background: var(--accent-soft); color: var(--accent);
+  font-weight: 800; font-size: 12.5px; display: inline-flex; align-items: center; justify-content: center; flex: none; }
 .kort-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; margin-bottom: 26px; }
 .kort { display: flex; flex-direction: column; text-align: left; padding: 0; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); overflow: hidden; cursor: pointer; font: inherit; color: inherit; transition: box-shadow .15s, transform .15s; }
 .kort:hover { box-shadow: 0 6px 18px rgba(0, 0, 0, .08); transform: translateY(-1px); }

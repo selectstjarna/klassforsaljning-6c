@@ -1,6 +1,9 @@
 # Gör produktbilden på etiketterna: de tre mittersta etiketterna i en kvadrat, med jämnt ljus på pappret.
 from PIL import Image, ImageOps, ImageEnhance, ImageFilter
 import numpy as np
+import os, sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from bildstil import spara
 UP = "/mnt/user-data/uploads/"; UT = "/home/claude/klassforsaljning-6c/web/img/"
 im = ImageOps.exif_transpose(Image.open(UP + "df3978ae-image.jpg")).convert("RGB").crop((470, 165, 1610, 1305))
 a = np.asarray(im).astype(np.float32); h, w, _ = a.shape
@@ -12,9 +15,8 @@ L, R = jamn(a[:, :8].mean(1)), jamn(a[:, -4:].mean(1))
 u = np.linspace(0, 1, w)[None, :, None]; v = np.linspace(0, 1, h)[:, None, None]
 S = ((1 - v) * T[None] + v * B[None] + (1 - u) * L[:, None] + u * R[:, None]
      - ((1 - u) * (1 - v) * T[0] + u * (1 - v) * T[-1] + (1 - u) * v * B[0] + u * v * B[-1]))
-a = np.clip(a / S * 246, 0, 255)
-a = np.asarray(ImageEnhance.Contrast(Image.fromarray(a.astype(np.uint8))).enhance(1.08)).astype(np.float32)
+a = np.maximum(a / S * 246, 0)
 fyll = np.median(np.concatenate([a[:10].reshape(-1, 3), a[-10:].reshape(-1, 3)]), axis=0)
 s = w; py = (s - h) // 2
 duk = np.tile(fyll, (s, w, 1)); duk[py:py + h] = a
-Image.fromarray(duk.astype(np.uint8)).resize((900, 900), Image.LANCZOS).save(UT + "etiketter.jpg", quality=84, optimize=True, progressive=True)
+spara(duk, UT + "etiketter.jpg", storlek=900)
