@@ -33,8 +33,11 @@ create table if not exists artikel (
   prisgrupp    text not null references prisgrupp(id),
   sortering    int  not null default 0,
   synlig       boolean not null default true,
-  bild         text
+  bild         text,
+  -- true: visas som kolumn i motivtabellen. false: egen rad under "Till paketen och granen".
+  matris       boolean not null default false
 );
+alter table artikel add column if not exists matris boolean not null default false;
 
 -- En variant är en artikel i ett visst motiv. Artiklar utan motiv har en variant med tomt motiv.
 create table if not exists variant (
@@ -378,8 +381,9 @@ insert into prisgrupp (id, namn) values
   ('coasters',  'Glasunderlägg'),
   ('kakformar', 'Kakformar'),
   ('etiketter', 'Etiketter'),
-  ('stjarnor',  'Stjärnor'),
-  ('band',      'Luciaband')
+  ('stjarnor',  'Julstjärnor'),
+  ('elefant',   'Elefantstjärnor'),
+  ('band',      'Luciaband och hårband')
 on conflict (id) do nothing;
 
 insert into prisniva (prisgrupp, antal, pris_ore) values
@@ -390,19 +394,20 @@ insert into prisniva (prisgrupp, antal, pris_ore) values
   ('kakformar',  3, 12000),
   ('etiketter',  1,  6500),
   ('stjarnor',   1, 10000),
+  ('elefant',    1, 10000),
   ('band',       1,  3500)
 on conflict (prisgrupp, antal) do nothing;
 
-insert into artikel (id, namn, beskrivning, prisgrupp, sortering, synlig) values
-  ('ljusa',     'Ljusa hängen',  'Julgranshängen i björkplywood med Vasastansmotiv.',  'hangen',    10, true),
-  ('morka',     'Mörka hängen',  'Julgranshängen i MDF med Vasastansmotiv.',           'hangen',    20, true),
-  ('coasters-runda', 'Runda glasunderlägg',      'Runda glasunderlägg i plywood med graverat motiv.',      'coasters',  30, true),
-  ('coasters-tak',   'Takformade glasunderlägg', 'Takformade glasunderlägg i plywood med graverat motiv.', 'coasters',  35, true),
-  ('kakformar', 'Kakformar',     'Pepparkaksform med stämpel och utstickare.',         'kakformar', 40, true),
-  ('etiketter', 'Etiketter, 10-pack', '10 paketetiketter med blandade Vasastansmotiv.', 'etiketter', 50, true),
-  ('elefantstjarnor', 'Elefantstjärnor', 'Stjärna av sadelgjord.',                   'stjarnor',  60, true),
-  ('julstjarna',      'Julstjärna',      'Julstjärna.',                              'stjarnor',  65, false),
-  ('band',            'Luciaband',       'Luciaband i siden.',                       'band',      70, true)
+insert into artikel (id, namn, beskrivning, prisgrupp, sortering, synlig, matris) values
+  ('ljusa',          'Ljusa hängen',             'Julgranshängen i björkplywood med Vasastansmotiv.',     'hangen',    10, true, true),
+  ('morka',          'Mörka hängen',             'Julgranshängen i MDF med Vasastansmotiv.',              'hangen',    20, true, true),
+  ('coasters-runda', 'Runda glasunderlägg',      'Runda glasunderlägg i plywood med graverat motiv.',     'coasters',  30, true, true),
+  ('coasters-tak',   'Takformade glasunderlägg', 'Takformade glasunderlägg i plywood med graverat motiv.', 'coasters', 35, true, true),
+  ('kakformar',      'Kakformar',                'Pepparkaksform med stämpel och utstickare.',            'kakformar', 40, true, true),
+  ('etiketter',      'Etiketter, 10-pack',       '10 paketetiketter med blandade Vasastansmotiv.',        'etiketter', 50, true, false),
+  ('julstjarna',     'Julstjärna',               'Flätad stjärna av jute med snöre att hänga upp den i.', 'stjarnor',  60, true, false),
+  ('elefantstjarna', 'Elefantstjärna',           'Röd pappersstjärna med vit elefant och rött band, i cellofanpåse.', 'elefant', 65, true, false),
+  ('band',           'Luciaband / hårband',      'Rött sidenband att ha som luciaband eller hårband.',    'band',      70, true, false)
 on conflict (id) do nothing;
 
 -- Lagret enligt inventeringen 6 december, per artikel och motiv.
@@ -468,9 +473,12 @@ from lager l join motiv m on m.nyckel = l.nyckel
 on conflict (id) do nothing;
 
 -- Etiketterna säljs som 10-pack med blandade motiv: 200 st blir 20 pack.
-insert into variant (id, artikel_id, motiv, antal_totalt, sortering) values
-  ('etiketter', 'etiketter', '', 20, 1),
-  ('elefantstjarnor', 'elefantstjarnor', '', 5, 1),
-  ('julstjarna',      'julstjarna',      '', 4, 1),
-  ('band',            'band',            '', 13, 1)
+-- Fördelningen av stjärnor (4) och band (13) mellan varianterna är preliminär.
+insert into variant (id, artikel_id, motiv, antal_totalt, sortering, bild) values
+  ('etiketter',             'etiketter',      '',           20, 1, null),
+  ('julstjarna-sackvav',    'julstjarna',     'Säckväv',     2, 1, 'img/julstjarna-sackvav.jpg'),
+  ('julstjarna-sadelgjord', 'julstjarna',     'Sadelgjord',  2, 2, 'img/julstjarna-sadelgjord.jpg'),
+  ('elefantstjarna',        'elefantstjarna', '',            5, 1, 'img/elefantstjarna.jpg'),
+  ('band-smalt',            'band',           'Smalt',       7, 1, 'img/band-smalt.jpg'),
+  ('band-brett',            'band',           'Brett',       6, 2, 'img/band-brett.jpg')
 on conflict (id) do nothing;

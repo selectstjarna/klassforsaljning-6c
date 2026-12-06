@@ -59,7 +59,9 @@ Adminsidan ligger på `/admin.html`.
 
 ## Bilder
 
-Tills riktiga bilder finns visas färgade rutor med motivets initialer. Lägg bilderna i `web/img/` och fyll i kolumnen `bild` på artikeln eller varianten med sökvägen, till exempel `img/ljusa-stadsbiblioteket.jpg`.
+Tills riktiga bilder finns visas färgade rutor med motivets initialer. Lägg bilderna i `web/img/` (kvadratiska, cirka 600 × 600 px) och fyll i kolumnen `bild` på artikeln eller varianten med sökvägen, till exempel `img/julstjarna-sackvav.jpg`. Foton går att klicka upp i större format på sidan.
+
+Artiklar med `matris = true` visas som kolumner i motivtabellen. Övriga får en egen rad per variant under *Till paketen och granen*.
 
 ## Att tänka på
 

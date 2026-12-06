@@ -26,7 +26,8 @@ ok(true, "schemat kördes två gånger");
   const q = async sql => (await db.query(sql)).rows[0];
   ok((await q("select sum(antal_totalt)::int n from variant where artikel_id='morka'")).n === 68, "mörka hängen enligt inventeringen: 68");
   ok((await q("select sum(antal_totalt)::int n from variant where artikel_id like 'coasters%'")).n === 103, "coasters enligt inventeringen: 103");
-  ok((await q("select antal_totalt n from variant where id='band'")).n === 13, "13 luciaband");
+  ok((await q("select sum(antal_totalt)::int n from variant where artikel_id='band'")).n === 13, "13 luciaband");
+  ok((await q("select count(*)::int n from variant where bild is not null")).n === 5, "fem varianter har foto");
   // Resten av testerna räknar med 100 av allt.
   await db.exec("update variant set antal_totalt = 100");
 }
@@ -62,7 +63,7 @@ ok(await pris("etiketter", 2) === 13000, "två 10-pack etiketter 130 kr");
 
 // Anonym läser sortiment och lager men inte ordrar
 let r = await as("anon", "select count(*)::int n from variant");
-ok(r.rows?.[0].n === 9 + 9 + 9 + 9 + 8 + 4, "anon ser alla varianter (" + (r.rows?.[0].n ?? r.error) + ")");
+ok(r.rows?.[0].n === 9 + 9 + 9 + 9 + 8 + 6, "anon ser alla varianter (" + (r.rows?.[0].n ?? r.error) + ")");
 r = await as("anon", "select * from lager() where variant_id='ljusa-stadsbiblioteket'");
 ok(r.rows?.[0]?.kvar === 100, "anon ser lagret");
 r = await as("anon", "select * from bestallning");
@@ -85,10 +86,9 @@ ok(/Glasunderlägg går inte/.test(err(r)), "5 glasunderlägg nekas: " + err(r))
 r = await as("anna", "select * from lagg_bestallning('Maja Ek', $1::jsonb)", [JSON.stringify([{ variant_id: "ljusa-stadsbiblioteket", antal: 99 }])]);
 ok(/bara 98 kvar/.test(err(r)), "överbeställning nekas: " + err(r));
 await db.exec("reset role; update artikel set synlig = false where id = 'band'");
-r = await as("anna", "select * from lagg_bestallning('Maja Ek', $1::jsonb)", [JSON.stringify([{ variant_id: "band", antal: 1 }])]);
+r = await as("anna", "select * from lagg_bestallning('Maja Ek', $1::jsonb)", [JSON.stringify([{ variant_id: "band-smalt", antal: 1 }])]);
 ok(/säljs inte/.test(err(r)), "dold artikel nekas: " + err(r));
-r = await as("anna", "select * from lagg_bestallning('Maja Ek', $1::jsonb)", [JSON.stringify([{ variant_id: "julstjarna", antal: 1 }])]);
-ok(/säljs inte/.test(err(r)), "julstjärnan är dold tills priset är klart");
+
 r = await as("anna", "select kvar from lager() where variant_id='ljusa-stadsbiblioteket'");
 ok(r.rows?.[0]?.kvar === 98, "lagret minskade");
 

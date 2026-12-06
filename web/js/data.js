@@ -15,10 +15,11 @@ export function startKatalog() {
   const grupper = [
     { id: "hangen", namn: "Hängen" },
     { id: "coasters", namn: "Glasunderlägg" },
-    { id: "kakformar", namn: "Kakformar" },
+    { id: "kakformar", matris: true, namn: "Kakformar" },
     { id: "etiketter", namn: "Etiketter" },
-    { id: "stjarnor", namn: "Stjärnor" },
-    { id: "band", namn: "Luciaband" },
+    { id: "stjarnor", namn: "Julstjärnor" },
+    { id: "elefant", namn: "Elefantstjärnor" },
+    { id: "band", namn: "Luciaband och hårband" },
   ];
   const nivaer = [
     { prisgrupp: "hangen", antal: 1, pris_ore: 4500 },
@@ -28,18 +29,19 @@ export function startKatalog() {
     { prisgrupp: "kakformar", antal: 3, pris_ore: 12000 },
     { prisgrupp: "etiketter", antal: 1, pris_ore: 6500 },
     { prisgrupp: "stjarnor", antal: 1, pris_ore: 10000 },
+    { prisgrupp: "elefant", antal: 1, pris_ore: 10000 },
     { prisgrupp: "band", antal: 1, pris_ore: 3500 },
   ];
   const artiklar = [
-    { id: "ljusa", namn: "Ljusa hängen", beskrivning: "Julgranshängen i björkplywood med Vasastansmotiv.", prisgrupp: "hangen", sortering: 10, synlig: true, bild: null },
-    { id: "morka", namn: "Mörka hängen", beskrivning: "Julgranshängen i MDF med Vasastansmotiv.", prisgrupp: "hangen", sortering: 20, synlig: true, bild: null },
-    { id: "coasters-runda", namn: "Runda glasunderlägg", beskrivning: "Runda glasunderlägg i plywood med graverat motiv.", prisgrupp: "coasters", sortering: 30, synlig: true, bild: null },
-    { id: "coasters-tak", namn: "Takformade glasunderlägg", beskrivning: "Takformade glasunderlägg i plywood med graverat motiv.", prisgrupp: "coasters", sortering: 35, synlig: true, bild: null },
-    { id: "kakformar", namn: "Kakformar", beskrivning: "Pepparkaksform med stämpel och utstickare.", prisgrupp: "kakformar", sortering: 40, synlig: true, bild: null },
+    { id: "ljusa", matris: true, namn: "Ljusa hängen", beskrivning: "Julgranshängen i björkplywood med Vasastansmotiv.", prisgrupp: "hangen", sortering: 10, synlig: true, bild: null },
+    { id: "morka", matris: true, namn: "Mörka hängen", beskrivning: "Julgranshängen i MDF med Vasastansmotiv.", prisgrupp: "hangen", sortering: 20, synlig: true, bild: null },
+    { id: "coasters-runda", matris: true, namn: "Runda glasunderlägg", beskrivning: "Runda glasunderlägg i plywood med graverat motiv.", prisgrupp: "coasters", sortering: 30, synlig: true, bild: null },
+    { id: "coasters-tak", matris: true, namn: "Takformade glasunderlägg", beskrivning: "Takformade glasunderlägg i plywood med graverat motiv.", prisgrupp: "coasters", sortering: 35, synlig: true, bild: null },
+    { id: "kakformar", matris: true, namn: "Kakformar", beskrivning: "Pepparkaksform med stämpel och utstickare.", prisgrupp: "kakformar", sortering: 40, synlig: true, bild: null },
     { id: "etiketter", namn: "Etiketter, 10-pack", beskrivning: "10 paketetiketter med blandade Vasastansmotiv.", prisgrupp: "etiketter", sortering: 50, synlig: true, bild: null },
-    { id: "elefantstjarnor", namn: "Elefantstjärnor", beskrivning: "Stjärna av sadelgjord.", prisgrupp: "stjarnor", sortering: 60, synlig: true, bild: null },
-    { id: "julstjarna", namn: "Julstjärna", beskrivning: "Julstjärna.", prisgrupp: "stjarnor", sortering: 65, synlig: false, bild: null },
-    { id: "band", namn: "Luciaband", beskrivning: "Luciaband i siden.", prisgrupp: "band", sortering: 70, synlig: true, bild: null },
+    { id: "julstjarna", namn: "Julstjärna", beskrivning: "Flätad stjärna av jute med snöre att hänga upp den i.", prisgrupp: "stjarnor", sortering: 60, synlig: true, bild: null },
+    { id: "elefantstjarna", namn: "Elefantstjärna", beskrivning: "Röd pappersstjärna med vit elefant och rött band, i cellofanpåse.", prisgrupp: "elefant", sortering: 65, synlig: true, bild: null },
+    { id: "band", namn: "Luciaband / hårband", beskrivning: "Rött sidenband att ha som luciaband eller hårband.", prisgrupp: "band", sortering: 70, synlig: true, bild: null },
   ];
   // Lagret enligt inventeringen 6 december.
   const LAGER = [
@@ -92,9 +94,15 @@ export function startKatalog() {
     const i = MOTIV.findIndex(m => m[0] === nyckel);
     return { id: a + "-" + nyckel, artikel_id: a, motiv: MOTIV[i][1], antal_totalt: antal, sortering: i + 1, synlig: true, bild: null };
   });
-  varianter.push({ id: "etiketter", artikel_id: "etiketter", motiv: "", antal_totalt: 20, sortering: 1, synlig: true, bild: null });
-  varianter.push({ id: "elefantstjarnor", artikel_id: "elefantstjarnor", motiv: "", antal_totalt: 5, sortering: 1, synlig: true, bild: null });
-  varianter.push({ id: "julstjarna", artikel_id: "julstjarna", motiv: "", antal_totalt: 4, sortering: 1, synlig: true, bild: null });
-  varianter.push({ id: "band", artikel_id: "band", motiv: "", antal_totalt: 13, sortering: 1, synlig: true, bild: null });
+  const ovrigt = [
+    ["etiketter", "etiketter", "", 20, null],
+    ["julstjarna-sackvav", "julstjarna", "Säckväv", 2, "img/julstjarna-sackvav.jpg"],
+    ["julstjarna-sadelgjord", "julstjarna", "Sadelgjord", 2, "img/julstjarna-sadelgjord.jpg"],
+    ["elefantstjarna", "elefantstjarna", "", 5, "img/elefantstjarna.jpg"],
+    ["band-smalt", "band", "Smalt", 7, "img/band-smalt.jpg"],
+    ["band-brett", "band", "Brett", 6, "img/band-brett.jpg"],
+  ];
+  ovrigt.forEach(([id, artikel_id, motiv, antal_totalt, bild], i) =>
+    varianter.push({ id, artikel_id, motiv, antal_totalt, sortering: i + 1, synlig: true, bild }));
   return { grupper, nivaer, artiklar, varianter };
 }

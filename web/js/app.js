@@ -43,6 +43,15 @@ function stepper(v) {
     + `<button type="button" data-a="inc" data-id="${esc(v.id)}" aria-label="${esc(vNamn(v))}: en till"${n >= max ? " disabled" : ""}>+</button></span>`;
 }
 
+// Bild i en tabellcell. Riktiga foton går att klicka upp i större format.
+function bildTagg(a, v, storlek = 38) {
+  const src = bild(a, v), foto = (v && v.bild) || a.bild;
+  const alt = a.namn + (v && v.motiv ? ", " + v.motiv : "");
+  return foto
+    ? `<button type="button" class="bildknapp" data-a="visabild" data-src="${esc(src)}" data-alt="${esc(alt)}" aria-label="Visa större bild: ${esc(alt)}"><img src="${esc(src)}" alt="" width="${storlek}" height="${storlek}" loading="lazy"></button>`
+    : `<img src="${esc(src)}" alt="" width="${storlek}" height="${storlek}" loading="lazy">`;
+}
+
 const synligaVarianter = a => sorterade(katalog.varianter.filter(v => v.artikel_id === a.id && v.synlig));
 
 // Alla artiklar med motiv visas i en matris: motiven som rader, artiklarna som kolumner,
@@ -82,7 +91,7 @@ function matris(artiklar) {
     }).join("")).join("");
     const forsta = artiklar.map(a => katalog.varianter.find(x => x.artikel_id === a.id && x.motiv === m)).find(Boolean);
     const forstaArt = artiklar.find(a => a.id === forsta.artikel_id);
-    return `<tr><td class="img"><img src="${esc(bild(forstaArt, forsta))}" alt="" width="38" height="38" loading="lazy"></td><th scope="row">${esc(m)}</th>${celler}</tr>`;
+    return `<tr><td class="img">${bildTagg(forstaArt, forsta)}</td><th scope="row">${esc(m)}</th>${celler}</tr>`;
   }).join("");
   const huvud1 = grupper.map((g, gi) => `<th colspan="${g.artiklar.length}" class="cell ghead${gi > 0 ? " ny-grupp" : ""}">${esc(g.namn)}<span class="gpris">${esc(pristext(katalog.nivaer.filter(n => n.prisgrupp === g.id)))}</span></th>`).join("");
   const huvud2 = grupper.map((g, gi) => g.artiklar.map((a, ai) => `<th class="cell${gi > 0 && ai === 0 ? " ny-grupp" : ""}" title="${esc(a.namn)}">${g.artiklar.length > 1 ? esc(kortNamn(a, g)) : ""}</th>`).join("")).join("");
@@ -97,21 +106,21 @@ function ovrigt(artiklar) {
   const rader = artiklar.flatMap(a => synligaVarianter(a).map(v => {
     const nivaer = katalog.nivaer.filter(n => n.prisgrupp === a.prisgrupp);
     return `<tr class="${kvar(v.id) || korg[v.id] ? "" : "slut"}" id="art-${esc(a.id)}">
-      <td class="img"><img src="${esc(bild(a, v))}" alt="" width="38" height="38" loading="lazy"></td>
-      <td><b>${esc(v.motiv ? a.namn + ", " + v.motiv : a.namn)}</b><br><span class="hint">${esc(a.beskrivning)}</span></td>
-      <td class="num">${esc(pristext(nivaer))}</td>
+      <td class="img stor">${bildTagg(a, v, 56)}</td>
+      <td><b>${esc(a.namn)}${v.motiv ? ", " + esc(v.motiv.toLowerCase()) : ""}</b> <b class="show-sm-inline">${esc(pristext(nivaer))}</b><br><span class="hint">${esc(a.beskrivning)}</span></td>
+      <td class="num hide-sm">${esc(pristext(nivaer))}</td>
       <td class="num hide-sm">${kvar(v.id)}</td>
       <td class="num">${stepper(v)}<span class="kvar show-sm">${kvar(v.id)} kvar</span></td></tr>`;
   })).join("");
   return `<section class="block" id="ovrigt"><div class="block-head"><h2>Till paketen och granen</h2></div>
-    <table class="grid"><thead><tr><th class="img"></th><th>Vara</th><th class="num">Pris</th><th class="num hide-sm">Kvar</th><th class="num">Antal</th></tr></thead>
+    <table class="grid"><thead><tr><th class="img stor"></th><th>Vara</th><th class="num hide-sm">Pris</th><th class="num hide-sm">Kvar</th><th class="num">Antal</th></tr></thead>
     <tbody>${rader}</tbody></table></section>`;
 }
 
 function vySortiment() {
   const synliga = sorterade(katalog.artiklar.filter(a => a.synlig && synligaVarianter(a).length));
-  const medMotiv = synliga.filter(a => synligaVarianter(a).some(v => v.motiv));
-  const utanMotiv = synliga.filter(a => !medMotiv.includes(a));
+  const medMotiv = synliga.filter(a => a.matris);
+  const utanMotiv = synliga.filter(a => !a.matris);
   view.innerHTML = `<p class="intro">Det här blev kvar efter julmarknaden. <strong>Beställ, betala med Swish och få varorna med ditt barn till skolan.</strong> Överskottet går till klassresan.</p>`
     + (medMotiv.length ? matris(medMotiv) : "") + (utanMotiv.length ? ovrigt(utanMotiv) : "");
 }
@@ -324,6 +333,7 @@ view.addEventListener("click", async e => {
   if (!el) return;
   if (el.dataset.order && !e.target.closest("a")) { location.hash = "#/order/" + el.dataset.order; return; }
   const a = el.dataset.a, id = el.dataset.id;
+  if (a === "visabild") { visaBild(el.dataset.src, el.dataset.alt); return; }
   if (a === "inc") andraAntal(id, (korg[id] || 0) + 1);
   else if (a === "dec") andraAntal(id, (korg[id] || 0) - 1);
   else if (a === "bytepost") { login.skickad = false; login.fel = ""; render(); }
@@ -354,6 +364,20 @@ view.addEventListener("input", e => {
     if (r && !r.checked) { r.checked = true; valtBarn = ""; }
   }
 });
+
+function visaBild(src, alt) {
+  const d = document.createElement("div");
+  d.className = "bildvisning";
+  d.setAttribute("role", "dialog");
+  d.setAttribute("aria-label", alt);
+  d.innerHTML = `<figure><img src="${esc(src)}" alt="${esc(alt)}"><figcaption>${esc(alt)}</figcaption></figure><button type="button" class="btn">Stäng</button>`;
+  const stang = () => { d.remove(); document.removeEventListener("keydown", tangent); };
+  const tangent = e => { if (e.key === "Escape") stang(); };
+  d.addEventListener("click", stang);
+  document.addEventListener("keydown", tangent);
+  document.body.append(d);
+  d.querySelector("button").focus();
+}
 
 async function skickaKod() {
   login.fel = ""; login.upptagen = true;
