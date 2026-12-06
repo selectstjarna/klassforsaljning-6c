@@ -225,3 +225,4 @@ table.grid { width: 100%; border-collapse: collapse; font-variant-numeric: tabul
   .flik-info .gruppbild { margin-bottom: 6px; }
   .flik-info .gruppbild img { width: 130px; }
 }
+[hidden] { display: none !important; }

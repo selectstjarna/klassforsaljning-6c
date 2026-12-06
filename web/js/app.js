@@ -270,6 +270,10 @@ async function laddaSession() {
   session = await api.session();
   profil = session ? await api.profil() : null;
   document.getElementById("nav-konto").textContent = session ? "Konto" : "Logga in";
+  // Adminlänken syns bara för den som finns i admin-tabellen.
+  let admin = false;
+  if (session) { try { admin = !!(await api.arAdmin()); } catch { admin = false; } }
+  document.getElementById("nav-admin").hidden = !admin;
 }
 
 // ---------------------------------------------------------------------------
