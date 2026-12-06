@@ -780,6 +780,11 @@ async function start() {
     const d = document.getElementById("demo");
     d.hidden = false;
     d.innerHTML = `<div class="wrap">Demoläge: inget skickas eller sparas på riktigt. Inloggningskoden är <b>${DEMOKOD}</b>.</div>`;
+  } else if (location.hostname.startsWith("utveckling--")) {
+    // Testadressen (grenen utveckling) använder den riktiga databasen.
+    const d = document.getElementById("demo");
+    d.hidden = false;
+    d.innerHTML = `<div class="wrap">Testversion. Beställningar här hamnar i den riktiga databasen, så avbryt dem efteråt.</div>`;
   }
   await Promise.all([uppdateraKatalog(), laddaSession()]);
   forraAntal = antalIKorg();
