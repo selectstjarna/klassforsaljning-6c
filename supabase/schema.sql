@@ -518,6 +518,7 @@ from (values
   ('coasters-tak-gustav-vasa-kyrka', 'img/coasters-tak-gustav-vasa-kyrka.jpg'),
   ('coasters-tak-karlbergs-slott', 'img/coasters-tak-karlbergs-slott.jpg'),
   ('coasters-tak-norra-tornen', 'img/coasters-tak-norra-tornen.jpg'),
+  ('kakformar-matteuskyrkan', 'img/kakformar-matteuskyrkan.jpg'),
   ('coasters-tak-koppartalten', 'img/coasters-tak-koppartalten.jpg'),
   ('coasters-tak-t-banan', 'img/coasters-tak-t-banan.jpg')
 ) as f(id, bild)
