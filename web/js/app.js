@@ -1,7 +1,7 @@
 // Föräldrasidan: sortiment, varukorg, inloggning, beställning, betalning och mina beställningar.
 import { skapaApi, DEMO, DEMOKOD } from "./api.js";
 import { prisaKorg, pristext } from "./pricing.js";
-import { esc, kr, datum, statusPill, bild, varuText, toast } from "./ui.js";
+import { esc, kr, datum, statusPill, bild, varuText, toast, bekraftat } from "./ui.js";
 import { swishLank, swishQrSvg, swishMeddelande, snyggtNummer } from "./swish.js";
 import { CONFIG } from "./config.js";
 
@@ -288,7 +288,7 @@ view.addEventListener("click", async e => {
     d.querySelector("input").focus();
   } else if (a === "loggaut") { await api.loggaUt(); await laddaSession(); login.skickad = false; location.hash = "#/"; render(); }
   else if (a === "avbryt") {
-    if (!confirm("Vill du avbryta beställningen? Varorna går tillbaka till lagret.")) return;
+    if (!bekraftat(el, "Klicka igen för att avbryta")) return;
     try { await api.avbryt(id); await uppdateraKatalog(); toast("Beställningen är avbruten."); render(); }
     catch (err) { toast(err.message, true); }
   }

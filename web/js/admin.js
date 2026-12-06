@@ -1,6 +1,6 @@
 // Adminsidan: ordrar, packlista per barn, lager och priser, avstämning av barnnamn.
 import { skapaApi, DEMO, DEMOKOD } from "./api.js";
-import { esc, kr, datum, statusPill, varuText, toast, normNamn, STATUS } from "./ui.js";
+import { esc, kr, datum, statusPill, varuText, toast, normNamn, STATUS, bekraftat } from "./ui.js";
 import { pristext } from "./pricing.js";
 
 const view = document.getElementById("view");
@@ -238,7 +238,7 @@ view.addEventListener("click", async e => {
     else if (a === "skrivut") window.print();
     else if (a === "status") {
       const b = ordrar.find(x => x.id === el.dataset.id);
-      if (el.dataset.s === "avbruten" && !confirm(`Avbryta order ${b.ordernummer}? Varorna går tillbaka till lagret.`)) return;
+      if (el.dataset.s === "avbruten" && !bekraftat(el, "Säker?")) return;
       el.disabled = true;
       await api.admin.sattStatus(el.dataset.id, el.dataset.s);
       await ladda(); render();

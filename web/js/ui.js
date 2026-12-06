@@ -50,3 +50,13 @@ export function toast(msg, fel) {
   clearTimeout(t._timer);
   t._timer = setTimeout(() => { t.className = ""; }, fel ? 6000 : 3000);
 }
+
+// Bekräftelse utan webbläsarens confirm(): första klicket ändrar knappens text, andra klicket utför.
+export function bekraftat(knapp, fraga) {
+  if (knapp.dataset.armad) return true;
+  knapp.dataset.armad = "1";
+  knapp.dataset.text = knapp.textContent;
+  knapp.textContent = fraga;
+  setTimeout(() => { if (knapp.isConnected) { delete knapp.dataset.armad; knapp.textContent = knapp.dataset.text; } }, 4000);
+  return false;
+}
