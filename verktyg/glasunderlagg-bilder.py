@@ -11,7 +11,7 @@ PAPPER = np.array([246, 246, 244], np.float32)
 FOTON = [  # fil, form, motiv, vridning
     ("e41c2bd1", "tak", "t-banan", 0), ("4a435d87", "tak", "sven-harrys", 0), ("d20d95eb", "tak", "matteuskyrkan", 0),
     ("55df6422", "tak", "karlbergs-slott", 0), ("07128b79", "tak", "bonniers-konsthall", 0), ("bb1144c3", "tak", "gustav-vasa-kyrka", 0),
-    ("6d69bbf7", "tak", "koppartalten", 0), ("233e0173", "tak", "stadsbiblioteket", 0),
+    ("6d69bbf7", "tak", "koppartalten", 0), ("233e0173", "tak", "stadsbiblioteket", 0), ("063a5321", "tak", "norra-tornen", 0),
     ("18e9edfe", "runda", "karlbergs-slott", 90), ("980eeb9b", "runda", "sven-harrys", 0), ("3b99248c", "runda", "t-banan", 0),
     ("23a338a5", "runda", "matteuskyrkan", 0), ("c0f7e01f", "runda", "stadsbiblioteket", 0), ("43ef94f3", "runda", "gustav-vasa-kyrka", 0),
     ("d7d1c5b5", "runda", "bonniers-konsthall", 0), ("a68ba613", "runda", "norra-tornen", 0), ("7e142217", "runda", "koppartalten", 0),
