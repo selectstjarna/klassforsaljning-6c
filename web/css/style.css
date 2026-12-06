@@ -50,13 +50,14 @@ table.grid { width: 100%; border-collapse: collapse; font-variant-numeric: tabul
 .grid input[type="number"] { width: 72px; text-align: right; }
 .scroll { overflow-x: auto; }
 
-/* Antal */
-.step { display: inline-flex; align-items: center; border: 1px solid var(--line); border-radius: 5px; overflow: hidden; background: var(--surface); }
-.step button { width: 34px; height: 34px; border: 0; background: var(--head); font-size: 19px; font-weight: 700; line-height: 1; cursor: pointer; }
-.step button:disabled { opacity: .35; cursor: default; }
-.grid .step input, .step input { width: 40px; height: 34px; border: 0; border-left: 1px solid var(--line); border-right: 1px solid var(--line); text-align: center; font-weight: 700; -moz-appearance: textfield; appearance: textfield; }
-.step input::-webkit-outer-spin-button, .step input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
-.step.has input { background: var(--accent-soft); }
+/* Antal: liten +-knapp vid 0, kompakt − n + när något är valt */
+.add { width: 32px; height: 32px; border-radius: 999px; border: 1.5px solid var(--accent); background: transparent; color: var(--accent); font-size: 20px; font-weight: 600; line-height: 1; cursor: pointer; display: inline-grid; place-items: center; padding: 0; }
+.add:hover { background: var(--accent-soft); }
+.step { display: inline-flex; align-items: center; height: 32px; border-radius: 999px; background: var(--accent); color: var(--on-accent); }
+.step button { width: 30px; height: 32px; border: 0; background: none; color: inherit; font-size: 19px; font-weight: 600; line-height: 1; cursor: pointer; padding: 0; border-radius: 999px; }
+.step button:hover { background: rgba(255, 255, 255, .15); }
+.step button:disabled { opacity: .4; cursor: default; }
+.step .n { min-width: 22px; text-align: center; font-weight: 700; font-variant-numeric: tabular-nums; }
 
 /* Matris: motiv som rader, artiklar som kolumner */
 .matris th[scope="row"] { font-size: 15px; font-weight: 600; color: var(--ink); text-transform: none; letter-spacing: 0; background: none; border-bottom: 1px solid var(--line-soft); padding: 5px 8px; }
@@ -65,8 +66,7 @@ table.grid { width: 100%; border-collapse: collapse; font-variant-numeric: tabul
 .matris .kvar { display: block; font-size: 12px; color: var(--muted); margin-top: 1px; }
 .matris .mlabel { display: none; }
 .matris .cell { padding-left: 4px; padding-right: 4px; }
-.matris .step button { width: 30px; height: 32px; }
-.matris .step input { width: 34px; height: 32px; }
+.matris td.cell { min-width: 100px; }
 @media (max-width: 760px) {
   .matris thead { display: none; }
   .matris tr { display: flex; flex-wrap: wrap; align-items: center; padding: 6px 4px 8px; border-bottom: 1px solid var(--line-soft); }
@@ -187,4 +187,13 @@ table.grid { width: 100%; border-collapse: collapse; font-variant-numeric: tabul
   .show-sm-inline { display: inline; white-space: nowrap; color: var(--accent); }
   .grid .img.stor { width: 54px; }
   .grid .img.stor img { width: 46px; height: 46px; }
+}
+
+.matris tfoot tr.tot th, .matris tfoot tr.tot td { background: var(--head); border-top: 1px solid var(--line); border-bottom: 0; font-variant-numeric: tabular-nums; }
+.matris tfoot .gsum .tips, .matris tfoot .gsum .err { display: block; font-size: 12px; white-space: normal; }
+@media (max-width: 760px) {
+  .matris tfoot tr.tot { background: var(--head); border-top: 1px solid var(--line); border-bottom: 0; }
+  .matris tfoot tr.tot th, .matris tfoot tr.tot td { border: 0; background: none; }
+  .matris tfoot td.img { display: none; }
+  .matris tfoot th[scope="row"] { flex: 1 1 100%; }
 }

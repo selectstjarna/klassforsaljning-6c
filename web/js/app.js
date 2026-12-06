@@ -34,13 +34,16 @@ function stadaKorg() {
 // ---------------------------------------------------------------------------
 // Sortiment
 // ---------------------------------------------------------------------------
+// Antal: en liten +-knapp så länge inget är valt, och − antal + när något ligger i korgen.
+// Samma mönster som i appar för mat- och matvaruleveranser.
 function stepper(v) {
-  const n = korg[v.id] || 0, max = kvar(v.id);
+  const n = korg[v.id] || 0, max = kvar(v.id), namn = esc(vNamn(v));
   if (max === 0 && n === 0) return '<span class="hint">Slut</span>';
-  return `<span class="step${n ? " has" : ""}">`
-    + `<button type="button" data-a="dec" data-id="${esc(v.id)}" aria-label="${esc(vNamn(v))}: en mindre"${n ? "" : " disabled"}>−</button>`
-    + `<input type="number" inputmode="numeric" min="0" max="${max}" value="${n}" data-antal="${esc(v.id)}" aria-label="Antal ${esc(vNamn(v))}">`
-    + `<button type="button" data-a="inc" data-id="${esc(v.id)}" aria-label="${esc(vNamn(v))}: en till"${n >= max ? " disabled" : ""}>+</button></span>`;
+  if (!n) return `<button type="button" class="add" data-a="inc" data-id="${esc(v.id)}" aria-label="Lägg till ${namn}">+</button>`;
+  return `<span class="step">`
+    + `<button type="button" data-a="dec" data-id="${esc(v.id)}" aria-label="${namn}: en mindre">−</button>`
+    + `<span class="n" aria-live="polite" aria-label="${n} st ${namn}">${n}</span>`
+    + `<button type="button" data-a="inc" data-id="${esc(v.id)}" aria-label="${namn}: en till"${n >= max ? " disabled" : ""}>+</button></span>`;
 }
 
 // Bild i en tabellcell. Riktiga foton går att klicka upp i större format.
@@ -98,7 +101,28 @@ function matris(artiklar) {
   return `<section class="block" id="matris">
     <div class="block-head"><h2>Vasastansmotiven</h2><p class="note">${note}</p></div>
     <div class="scroll"><table class="grid matris"><thead><tr><th class="img" rowspan="2"></th><th rowspan="2">Motiv</th>${huvud1}</tr><tr>${huvud2}</tr></thead>
-    <tbody>${rader}</tbody></table></div></section>`;
+    <tbody>${rader}</tbody><tfoot>${summa(grupper)}</tfoot></table></div></section>`;
+}
+
+// Summarader under matrisen: valt antal per kolumn och pris per prisgrupp.
+function summa(grupper) {
+  const p = prisaKorg(katalog, korg);
+  const antal = a => katalog.varianter.filter(v => v.artikel_id === a.id).reduce((n, v) => n + (korg[v.id] || 0), 0);
+  const rad1 = grupper.map((g, gi) => g.artiklar.map((a, ai) => {
+    const n = antal(a);
+    return `<td class="cell${gi > 0 && ai === 0 ? " ny-grupp" : ""}"><span class="mlabel">${esc(a.namn)}</span>${n ? `<b>${n} st</b>` : '<span class="hint">0</span>'}</td>`;
+  }).join("")).join("");
+  const rad2 = grupper.map((g, gi) => {
+    const r = p.grupper.find(x => x.id === g.id);
+    let txt = '<span class="hint">–</span>';
+    if (r) {
+      txt = r.pris == null ? `<span class="err">${esc(r.fel)}</span>`
+        : `<b>${kr(r.pris)}</b>${r.brutto > r.pris ? ` <s class="hint">${kr(r.brutto)}</s>` : ""}${r.tips ? `<span class="tips">${esc(r.tips)}</span>` : ""}`;
+    }
+    return `<td colspan="${g.artiklar.length}" class="cell gsum${gi > 0 ? " ny-grupp" : ""}"><span class="mlabel">${esc(g.namn)}</span>${txt}</td>`;
+  }).join("");
+  return `<tr class="tot"><td class="img"></td><th scope="row">Valt</th>${rad1}</tr>`
+    + `<tr class="tot"><td class="img"></td><th scope="row">Pris</th>${rad2}</tr>`;
 }
 
 // Artiklar utan motiv samlas i en egen tabell med en rad per artikel.
