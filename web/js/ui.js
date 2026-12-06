@@ -19,8 +19,8 @@ export const normNamn = s => String(s || "").trim().replace(/\s+/g, " ").toLower
 // Tillfälliga bilder: en färgad ruta per artikel med motivets initialer.
 const FARG = {
   ljusa: ["#EAD7B0", "#5B4325", "LJUS"], morka: ["#5A3E28", "#F3E6CF", "MÖRK"], kakformar: ["#C8553D", "#FFF4E8", "FORM"],
-  coasters: ["#D8BE8E", "#3B2A16", "COAST"], etiketter: ["#FFFFFF", "#9B1C1C", "ETIKETT"], stjarnor: ["#B31B1B", "#FFFFFF", "STJÄRNA"],
-  band: ["#7A1F3D", "#FFFFFF", "BAND"],
+  "coasters-runda": ["#D8BE8E", "#3B2A16", "RUND"], "coasters-tak": ["#B98F5A", "#FFF8EC", "TAK"], etiketter: ["#FFFFFF", "#9B1C1C", "ETIKETT"], elefantstjarnor: ["#8C8C8C", "#FFFFFF", "STJÄRNA"], julstjarna: ["#B31B1B", "#FFFFFF", "STJÄRNA"],
+  band: ["#C41E3A", "#FFFFFF", "LUCIA"],
 };
 export function platshallare(artikelId, motiv) {
   const [bg, fg, etikett] = FARG[artikelId] || ["#DDD", "#333", artikelId.toUpperCase().slice(0, 6)];

@@ -45,56 +45,75 @@ function stepper(v) {
 
 const synligaVarianter = a => sorterade(katalog.varianter.filter(v => v.artikel_id === a.id && v.synlig));
 
-// Artiklar i samma prisgrupp visas i en matris: motiven som rader, artiklarna som kolumner.
-function matris(g, artiklar) {
-  const nivaer = katalog.nivaer.filter(n => n.prisgrupp === g.id);
+// Alla artiklar med motiv visas i en matris: motiven som rader, artiklarna som kolumner,
+// med prisgrupperna som rubriker över sina kolumner.
+function blandtext(g, artiklar, nivaer) {
+  const minsta = Math.min(...nivaer.map(n => n.antal));
+  const namn = artiklar.map(a => a.namn.toLowerCase()).join(", ").replace(/, ([^,]*)$/, " och $1");
+  if (!nivaer.some(n => n.antal === 1)) return `${g.namn} säljs ${minsta} st åt gången${artiklar.length > 1 ? `, blanda ${namn} och motiven` : ", blanda motiven"} som du vill.`;
+  if (artiklar.length > 1) return `${g.namn}: priset räknas på ${namn} tillsammans, så du kan blanda fritt.`;
+  return "";
+}
+
+// Kort kolumnrubrik: "Ljusa hängen" under "Hängen och kakformar" blir "Ljusa".
+function kortNamn(a, g) {
+  const ord = g.namn.toLowerCase().split(/\s+/);
+  const kvar = a.namn.split(/\s+/).filter(w => !ord.includes(w.toLowerCase())).join(" ");
+  return kvar || a.namn;
+}
+
+function matris(artiklar) {
+  const grupper = [];
+  for (const a of artiklar) {
+    const sista = grupper[grupper.length - 1];
+    if (sista && sista.id === a.prisgrupp) sista.artiklar.push(a);
+    else grupper.push({ ...katalog.grupper.find(g => g.id === a.prisgrupp), artiklar: [a] });
+  }
   const motiv = [];
   for (const a of artiklar) for (const v of synligaVarianter(a)) if (!motiv.includes(v.motiv)) motiv.push(v.motiv);
-  const note = artiklar.map(a => `<b>${esc(a.namn)}:</b> ${esc(a.beskrivning)}`).join(" ")
-    + " Priset räknas på allt i tabellen tillsammans, så du kan blanda fritt.";
+  const note = artiklar.map(a => `<b>${esc(a.namn)}:</b> ${esc(a.beskrivning)}`).join(" ") + " "
+    + grupper.map(g => esc(blandtext(g, g.artiklar, katalog.nivaer.filter(n => n.prisgrupp === g.id)))).filter(Boolean).join(" ");
   const rader = motiv.map(m => {
-    const celler = artiklar.map(a => {
+    const celler = grupper.map((g, gi) => g.artiklar.map((a, ai) => {
       const v = katalog.varianter.find(x => x.artikel_id === a.id && x.motiv === m && x.synlig);
-      if (!v) return `<td class="cell"><span class="mlabel">${esc(a.namn)}</span><span class="hint">–</span></td>`;
-      return `<td class="cell"><span class="mlabel">${esc(a.namn)}</span>${stepper(v)}${kvar(v.id) ? `<span class="kvar">${kvar(v.id)} kvar</span>` : ""}</td>`;
-    }).join("");
+      const klass = "cell" + (gi > 0 && ai === 0 ? " ny-grupp" : "");
+      if (!v) return `<td class="${klass}"><span class="mlabel">${esc(a.namn)}</span><span class="hint">–</span></td>`;
+      return `<td class="${klass}"><span class="mlabel">${esc(a.namn)}</span>${stepper(v)}${kvar(v.id) ? `<span class="kvar">${kvar(v.id)} kvar</span>` : ""}</td>`;
+    }).join("")).join("");
     const forsta = artiklar.map(a => katalog.varianter.find(x => x.artikel_id === a.id && x.motiv === m)).find(Boolean);
-    return `<tr><td class="img"><img src="${esc(bild(artiklar[0], forsta))}" alt="" width="38" height="38" loading="lazy"></td><th scope="row">${esc(m)}</th>${celler}</tr>`;
+    const forstaArt = artiklar.find(a => a.id === forsta.artikel_id);
+    return `<tr><td class="img"><img src="${esc(bild(forstaArt, forsta))}" alt="" width="38" height="38" loading="lazy"></td><th scope="row">${esc(m)}</th>${celler}</tr>`;
   }).join("");
-  return `<section class="block" id="grupp-${esc(g.id)}">
-    <div class="block-head"><h2>${esc(g.namn)}</h2><span class="pris">${esc(pristext(nivaer))}</span><p class="note">${note}</p></div>
-    <table class="grid matris"><thead><tr><th class="img"></th><th>Motiv</th>${artiklar.map(a => `<th class="cell">${esc(a.namn)}</th>`).join("")}</tr></thead>
+  const huvud1 = grupper.map((g, gi) => `<th colspan="${g.artiklar.length}" class="cell ghead${gi > 0 ? " ny-grupp" : ""}">${esc(g.namn)}<span class="gpris">${esc(pristext(katalog.nivaer.filter(n => n.prisgrupp === g.id)))}</span></th>`).join("");
+  const huvud2 = grupper.map((g, gi) => g.artiklar.map((a, ai) => `<th class="cell${gi > 0 && ai === 0 ? " ny-grupp" : ""}" title="${esc(a.namn)}">${esc(kortNamn(a, g))}</th>`).join("")).join("");
+  return `<section class="block" id="matris">
+    <div class="block-head"><h2>Vasastansmotiven</h2><p class="note">${note}</p></div>
+    <div class="scroll"><table class="grid matris"><thead><tr><th class="img" rowspan="2"></th><th rowspan="2">Motiv</th>${huvud1}</tr><tr>${huvud2}</tr></thead>
+    <tbody>${rader}</tbody></table></div></section>`;
+}
+
+// Artiklar utan motiv samlas i en egen tabell med en rad per artikel.
+function ovrigt(artiklar) {
+  const rader = artiklar.flatMap(a => synligaVarianter(a).map(v => {
+    const nivaer = katalog.nivaer.filter(n => n.prisgrupp === a.prisgrupp);
+    return `<tr class="${kvar(v.id) || korg[v.id] ? "" : "slut"}" id="art-${esc(a.id)}">
+      <td class="img"><img src="${esc(bild(a, v))}" alt="" width="38" height="38" loading="lazy"></td>
+      <td><b>${esc(v.motiv ? a.namn + ", " + v.motiv : a.namn)}</b><br><span class="hint">${esc(a.beskrivning)}</span></td>
+      <td class="num">${esc(pristext(nivaer))}</td>
+      <td class="num hide-sm">${kvar(v.id)}</td>
+      <td class="num">${stepper(v)}<span class="kvar show-sm">${kvar(v.id)} kvar</span></td></tr>`;
+  })).join("");
+  return `<section class="block" id="ovrigt"><div class="block-head"><h2>Till paketen och granen</h2></div>
+    <table class="grid"><thead><tr><th class="img"></th><th>Vara</th><th class="num">Pris</th><th class="num hide-sm">Kvar</th><th class="num">Antal</th></tr></thead>
     <tbody>${rader}</tbody></table></section>`;
 }
 
 function vySortiment() {
-  const delar = [`<p class="intro">Det här blev kvar efter julmarknaden. <strong>Beställ, betala med Swish och få varorna med ditt barn till skolan.</strong> Överskottet går till klassresan.</p>`];
-  const klara = new Set();
-  for (const a of sorterade(katalog.artiklar.filter(x => x.synlig && synligaVarianter(x).length))) {
-    if (klara.has(a.prisgrupp)) continue;
-    const syskon = sorterade(katalog.artiklar.filter(x => x.synlig && x.prisgrupp === a.prisgrupp && synligaVarianter(x).length));
-    if (syskon.length > 1) {
-      klara.add(a.prisgrupp);
-      delar.push(matris(katalog.grupper.find(g => g.id === a.prisgrupp), syskon));
-      continue;
-    }
-    const varianter = synligaVarianter(a);
-    const nivaer = katalog.nivaer.filter(n => n.prisgrupp === a.prisgrupp);
-    const harStyck = nivaer.some(n => n.antal === 1);
-    let note = esc(a.beskrivning);
-    if (!harStyck && nivaer.length) note += ` Säljs ${Math.min(...nivaer.map(n => n.antal))} st åt gången, blanda motiven som du vill.`;
-    const medMotiv = varianter.some(v => v.motiv);
-    const rader = varianter.map(v => `<tr class="${kvar(v.id) || korg[v.id] ? "" : "slut"}">
-        <td class="img"><img src="${esc(bild(a, v))}" alt="" width="38" height="38" loading="lazy"></td>
-        <td>${esc(v.motiv || a.namn)}</td>
-        <td class="num">${kvar(v.id)}</td>
-        <td class="num">${stepper(v)}</td></tr>`).join("");
-    delar.push(`<section class="block" id="art-${esc(a.id)}">
-      <div class="block-head"><h2>${esc(a.namn)}</h2><span class="pris">${esc(pristext(nivaer))}</span><p class="note">${note}</p></div>
-      <table class="grid"><thead><tr><th class="img"></th><th>${medMotiv ? "Motiv" : "Vara"}</th><th class="num">Kvar</th><th class="num">Antal</th></tr></thead>
-      <tbody>${rader}</tbody></table></section>`);
-  }
-  view.innerHTML = delar.join("");
+  const synliga = sorterade(katalog.artiklar.filter(a => a.synlig && synligaVarianter(a).length));
+  const medMotiv = synliga.filter(a => synligaVarianter(a).some(v => v.motiv));
+  const utanMotiv = synliga.filter(a => !medMotiv.includes(a));
+  view.innerHTML = `<p class="intro">Det här blev kvar efter julmarknaden. <strong>Beställ, betala med Swish och få varorna med ditt barn till skolan.</strong> Överskottet går till klassresan.</p>`
+    + (medMotiv.length ? matris(medMotiv) : "") + (utanMotiv.length ? ovrigt(utanMotiv) : "");
 }
 
 function ritaKorgrad() {

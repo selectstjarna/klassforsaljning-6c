@@ -16,8 +16,8 @@ export function startKatalog() {
     { id: "hangen", namn: "Hängen och kakformar" },
     { id: "coasters", namn: "Coasters" },
     { id: "etiketter", namn: "Etiketter" },
-    { id: "stjarnor", namn: "Julstjärnor" },
-    { id: "band", namn: "Sidenband" },
+    { id: "stjarnor", namn: "Stjärnor" },
+    { id: "band", namn: "Luciaband" },
   ];
   const nivaer = [
     { prisgrupp: "hangen", antal: 1, pris_ore: 4500 },
@@ -31,20 +31,67 @@ export function startKatalog() {
     { id: "ljusa", namn: "Ljusa hängen", beskrivning: "Julgranshängen i björkplywood med Vasastansmotiv.", prisgrupp: "hangen", sortering: 10, synlig: true, bild: null },
     { id: "morka", namn: "Mörka hängen", beskrivning: "Julgranshängen i MDF med Vasastansmotiv.", prisgrupp: "hangen", sortering: 20, synlig: true, bild: null },
     { id: "kakformar", namn: "Kakformar", beskrivning: "Pepparkaksform med stämpel och utstickare.", prisgrupp: "hangen", sortering: 30, synlig: true, bild: null },
-    { id: "coasters", namn: "Coasters", beskrivning: "Underlägg i plywood med graverat motiv.", prisgrupp: "coasters", sortering: 40, synlig: true, bild: null },
+    { id: "coasters-runda", namn: "Runda coasters", beskrivning: "Runda underlägg i plywood med graverat motiv.", prisgrupp: "coasters", sortering: 40, synlig: true, bild: null },
+    { id: "coasters-tak", namn: "Takformade coasters", beskrivning: "Takformade underlägg i plywood med graverat motiv.", prisgrupp: "coasters", sortering: 45, synlig: true, bild: null },
     { id: "etiketter", namn: "Etiketter, 10-pack", beskrivning: "10 paketetiketter med blandade Vasastansmotiv.", prisgrupp: "etiketter", sortering: 50, synlig: true, bild: null },
-    { id: "stjarnor", namn: "Julstjärnor", beskrivning: "Stjärna av sadelgjord.", prisgrupp: "stjarnor", sortering: 60, synlig: false, bild: null },
-    { id: "band", namn: "Sidenband", beskrivning: "Sidenband till paketen.", prisgrupp: "band", sortering: 70, synlig: false, bild: null },
+    { id: "elefantstjarnor", namn: "Elefantstjärnor", beskrivning: "Stjärna av sadelgjord.", prisgrupp: "stjarnor", sortering: 60, synlig: true, bild: null },
+    { id: "julstjarna", namn: "Julstjärna", beskrivning: "Julstjärna.", prisgrupp: "stjarnor", sortering: 65, synlig: false, bild: null },
+    { id: "band", namn: "Luciaband", beskrivning: "Luciaband i siden.", prisgrupp: "band", sortering: 70, synlig: true, bild: null },
   ];
-  const varianter = [];
-  for (const a of ["ljusa", "morka", "kakformar", "coasters"]) {
-    MOTIV.forEach(([nyckel, namn], i) => {
-      if (a === "kakformar" && nyckel === "t-banan") return;
-      varianter.push({ id: a + "-" + nyckel, artikel_id: a, motiv: namn, antal_totalt: 100, sortering: i + 1, synlig: true, bild: null });
-    });
-  }
+  // Lagret enligt inventeringen 6 december.
+  const LAGER = [
+    ["ljusa", "bonniers-konsthall", 12],
+    ["ljusa", "gustav-vasa-kyrka", 11],
+    ["ljusa", "karlbergs-slott", 19],
+    ["ljusa", "koppartalten", 18],
+    ["ljusa", "norra-tornen", 10],
+    ["ljusa", "matteuskyrkan", 3],
+    ["ljusa", "stadsbiblioteket", 0],
+    ["ljusa", "sven-harrys", 14],
+    ["ljusa", "t-banan", 13],
+    ["morka", "bonniers-konsthall", 17],
+    ["morka", "gustav-vasa-kyrka", 1],
+    ["morka", "karlbergs-slott", 14],
+    ["morka", "koppartalten", 0],
+    ["morka", "norra-tornen", 4],
+    ["morka", "matteuskyrkan", 10],
+    ["morka", "stadsbiblioteket", 0],
+    ["morka", "sven-harrys", 19],
+    ["morka", "t-banan", 3],
+    ["kakformar", "bonniers-konsthall", 5],
+    ["kakformar", "gustav-vasa-kyrka", 2],
+    ["kakformar", "karlbergs-slott", 5],
+    ["kakformar", "koppartalten", 1],
+    ["kakformar", "norra-tornen", 2],
+    ["kakformar", "matteuskyrkan", 5],
+    ["kakformar", "stadsbiblioteket", 1],
+    ["kakformar", "sven-harrys", 6],
+    ["coasters-runda", "bonniers-konsthall", 8],
+    ["coasters-runda", "gustav-vasa-kyrka", 8],
+    ["coasters-runda", "karlbergs-slott", 8],
+    ["coasters-runda", "koppartalten", 9],
+    ["coasters-runda", "norra-tornen", 9],
+    ["coasters-runda", "matteuskyrkan", 8],
+    ["coasters-runda", "stadsbiblioteket", 7],
+    ["coasters-runda", "sven-harrys", 8],
+    ["coasters-runda", "t-banan", 8],
+    ["coasters-tak", "bonniers-konsthall", 5],
+    ["coasters-tak", "gustav-vasa-kyrka", 6],
+    ["coasters-tak", "karlbergs-slott", 3],
+    ["coasters-tak", "koppartalten", 3],
+    ["coasters-tak", "norra-tornen", 2],
+    ["coasters-tak", "matteuskyrkan", 3],
+    ["coasters-tak", "stadsbiblioteket", 3],
+    ["coasters-tak", "sven-harrys", 4],
+    ["coasters-tak", "t-banan", 1],
+  ];
+  const varianter = LAGER.map(([a, nyckel, antal]) => {
+    const i = MOTIV.findIndex(m => m[0] === nyckel);
+    return { id: a + "-" + nyckel, artikel_id: a, motiv: MOTIV[i][1], antal_totalt: antal, sortering: i + 1, synlig: true, bild: null };
+  });
   varianter.push({ id: "etiketter", artikel_id: "etiketter", motiv: "", antal_totalt: 20, sortering: 1, synlig: true, bild: null });
-  varianter.push({ id: "stjarnor", artikel_id: "stjarnor", motiv: "", antal_totalt: 5, sortering: 1, synlig: true, bild: null });
-  varianter.push({ id: "band", artikel_id: "band", motiv: "", antal_totalt: 100, sortering: 1, synlig: true, bild: null });
+  varianter.push({ id: "elefantstjarnor", artikel_id: "elefantstjarnor", motiv: "", antal_totalt: 5, sortering: 1, synlig: true, bild: null });
+  varianter.push({ id: "julstjarna", artikel_id: "julstjarna", motiv: "", antal_totalt: 4, sortering: 1, synlig: true, bild: null });
+  varianter.push({ id: "band", artikel_id: "band", motiv: "", antal_totalt: 13, sortering: 1, synlig: true, bild: null });
   return { grupper, nivaer, artiklar, varianter };
 }

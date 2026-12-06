@@ -22,6 +22,14 @@ await db.exec(`
 await db.exec(schema);
 await db.exec(schema); // ska gå att köra två gånger
 ok(true, "schemat kördes två gånger");
+{
+  const q = async sql => (await db.query(sql)).rows[0];
+  ok((await q("select sum(antal_totalt)::int n from variant where artikel_id='morka'")).n === 68, "mörka hängen enligt inventeringen: 68");
+  ok((await q("select sum(antal_totalt)::int n from variant where artikel_id like 'coasters%'")).n === 103, "coasters enligt inventeringen: 103");
+  ok((await q("select antal_totalt n from variant where id='band'")).n === 13, "13 luciaband");
+  // Resten av testerna räknar med 100 av allt.
+  await db.exec("update variant set antal_totalt = 100");
+}
 
 const U = { joel: "00000000-0000-0000-0000-000000000001", anna: "00000000-0000-0000-0000-000000000002", per: "00000000-0000-0000-0000-000000000003" };
 await db.exec(`insert into auth.users values ('${U.joel}','joel@x.se'),('${U.anna}','anna@x.se'),('${U.per}','per@x.se');
@@ -53,7 +61,7 @@ ok(await pris("etiketter", 2) === 13000, "två 10-pack etiketter 130 kr");
 
 // Anonym läser sortiment och lager men inte ordrar
 let r = await as("anon", "select count(*)::int n from variant");
-ok(r.rows?.[0].n === 9 + 9 + 8 + 9 + 3, "anon ser alla varianter (" + (r.rows?.[0].n ?? r.error) + ")");
+ok(r.rows?.[0].n === 9 + 9 + 8 + 9 + 9 + 4, "anon ser alla varianter (" + (r.rows?.[0].n ?? r.error) + ")");
 r = await as("anon", "select * from lager() where variant_id='ljusa-stadsbiblioteket'");
 ok(r.rows?.[0]?.kvar === 100, "anon ser lagret");
 r = await as("anon", "select * from bestallning");
@@ -67,16 +75,19 @@ ok(/Konto/.test(err(r)), "kräver profil först: " + err(r));
 r = await as("anna", "select * from spara_profil('Anna Ek', array['Maja Ek', ' '])");
 ok(r.rows?.[0]?.epost === "anna@x.se" && r.rows[0].barn.length === 1, "profil sparad med e-post från inloggningen");
 r = await as("anna", "select * from lagg_bestallning('Maja Ek', $1::jsonb)", [JSON.stringify([
-  { variant_id: "ljusa-stadsbiblioteket", antal: 2 }, { variant_id: "kakformar-norra-tornen", antal: 2 }, { variant_id: "coasters-koppartalten", antal: 6 }])]);
+  { variant_id: "ljusa-stadsbiblioteket", antal: 2 }, { variant_id: "kakformar-norra-tornen", antal: 2 }, { variant_id: "coasters-runda-koppartalten", antal: 4 }, { variant_id: "coasters-tak-koppartalten", antal: 2 }])]);
 const o1 = r.rows?.[0];
-ok(o1 && o1.summa_ore === 16500 + 18000 && o1.rabatt_ore === 1500, "pris 4 hängen/former + 6 coasters = 345 kr, rabatt 15 kr (" + (o1 ? o1.summa_ore : r.error) + ")");
+ok(o1 && o1.summa_ore === 16500 + 18000 && o1.rabatt_ore === 1500, "pris 4 hängen/former + 6 blandade coasters = 345 kr, rabatt 15 kr (" + (o1 ? o1.summa_ore : r.error) + ")");
 ok(/^[A-HJKMNP-Z2-9]{4}$/.test(o1?.ordernummer || ""), "ordernummer " + o1?.ordernummer);
-r = await as("anna", "select * from lagg_bestallning('Maja Ek', $1::jsonb)", [JSON.stringify([{ variant_id: "coasters-koppartalten", antal: 5 }])]);
+r = await as("anna", "select * from lagg_bestallning('Maja Ek', $1::jsonb)", [JSON.stringify([{ variant_id: "coasters-runda-koppartalten", antal: 3 }, { variant_id: "coasters-tak-koppartalten", antal: 2 }])]);
 ok(/Coasters går inte/.test(err(r)), "5 coasters nekas: " + err(r));
 r = await as("anna", "select * from lagg_bestallning('Maja Ek', $1::jsonb)", [JSON.stringify([{ variant_id: "ljusa-stadsbiblioteket", antal: 99 }])]);
 ok(/bara 98 kvar/.test(err(r)), "överbeställning nekas: " + err(r));
-r = await as("anna", "select * from lagg_bestallning('Maja Ek', $1::jsonb)", [JSON.stringify([{ variant_id: "stjarnor", antal: 1 }])]);
+await db.exec("reset role; update artikel set synlig = false where id = 'band'");
+r = await as("anna", "select * from lagg_bestallning('Maja Ek', $1::jsonb)", [JSON.stringify([{ variant_id: "band", antal: 1 }])]);
 ok(/säljs inte/.test(err(r)), "dold artikel nekas: " + err(r));
+r = await as("anna", "select * from lagg_bestallning('Maja Ek', $1::jsonb)", [JSON.stringify([{ variant_id: "julstjarna", antal: 1 }])]);
+ok(/säljs inte/.test(err(r)), "julstjärnan är dold tills priset är klart");
 r = await as("anna", "select kvar from lager() where variant_id='ljusa-stadsbiblioteket'");
 ok(r.rows?.[0]?.kvar === 98, "lagret minskade");
 

@@ -370,15 +370,15 @@ create policy bara_admin on barn_avstamning for all to authenticated
 -- Tabellen admin har inga regler alls: den går bara att ändra från SQL Editor.
 
 -- ---------------------------------------------------------------------------
--- Startdata. Antalen per motiv är tillfälliga (100) tills lagret är inräknat.
+-- Startdata
 -- ---------------------------------------------------------------------------
 
 insert into prisgrupp (id, namn) values
   ('hangen',    'Hängen och kakformar'),
   ('coasters',  'Coasters'),
   ('etiketter', 'Etiketter'),
-  ('stjarnor',  'Julstjärnor'),
-  ('band',      'Sidenband')
+  ('stjarnor',  'Stjärnor'),
+  ('band',      'Luciaband')
 on conflict (id) do nothing;
 
 insert into prisniva (prisgrupp, antal, pris_ore) values
@@ -394,12 +394,15 @@ insert into artikel (id, namn, beskrivning, prisgrupp, sortering, synlig) values
   ('ljusa',     'Ljusa hängen',  'Julgranshängen i björkplywood med Vasastansmotiv.',  'hangen',    10, true),
   ('morka',     'Mörka hängen',  'Julgranshängen i MDF med Vasastansmotiv.',           'hangen',    20, true),
   ('kakformar', 'Kakformar',     'Pepparkaksform med stämpel och utstickare.',         'hangen',    30, true),
-  ('coasters',  'Coasters',      'Underlägg i plywood med graverat motiv.',            'coasters',  40, true),
+  ('coasters-runda', 'Runda coasters',      'Runda underlägg i plywood med graverat motiv.',      'coasters', 40, true),
+  ('coasters-tak',   'Takformade coasters', 'Takformade underlägg i plywood med graverat motiv.', 'coasters', 45, true),
   ('etiketter', 'Etiketter, 10-pack', '10 paketetiketter med blandade Vasastansmotiv.', 'etiketter', 50, true),
-  ('stjarnor',  'Julstjärnor',   'Stjärna av sadelgjord.',                             'stjarnor',  60, false),
-  ('band',      'Sidenband',     'Sidenband till paketen.',                            'band',      70, false)
+  ('elefantstjarnor', 'Elefantstjärnor', 'Stjärna av sadelgjord.',                   'stjarnor',  60, true),
+  ('julstjarna',      'Julstjärna',      'Julstjärna.',                              'stjarnor',  65, false),
+  ('band',            'Luciaband',       'Luciaband i siden.',                       'band',      70, true)
 on conflict (id) do nothing;
 
+-- Lagret enligt inventeringen 6 december, per artikel och motiv.
 with motiv(nr, namn, nyckel) as (values
   (1, 'Stadsbiblioteket',   'stadsbiblioteket'),
   (2, 'Norra tornen',       'norra-tornen'),
@@ -410,16 +413,61 @@ with motiv(nr, namn, nyckel) as (values
   (7, 'Karlbergs slott',    'karlbergs-slott'),
   (8, 'Koppartälten',       'koppartalten'),
   (9, 'Tunnelbanestjärnan', 't-banan')
+), lager(artikel, nyckel, antal) as (values
+  ('ljusa', 'bonniers-konsthall', 12),
+  ('ljusa', 'gustav-vasa-kyrka', 11),
+  ('ljusa', 'karlbergs-slott', 19),
+  ('ljusa', 'koppartalten', 18),
+  ('ljusa', 'norra-tornen', 10),
+  ('ljusa', 'matteuskyrkan', 3),
+  ('ljusa', 'stadsbiblioteket', 0),
+  ('ljusa', 'sven-harrys', 14),
+  ('ljusa', 't-banan', 13),
+  ('morka', 'bonniers-konsthall', 17),
+  ('morka', 'gustav-vasa-kyrka', 1),
+  ('morka', 'karlbergs-slott', 14),
+  ('morka', 'koppartalten', 0),
+  ('morka', 'norra-tornen', 4),
+  ('morka', 'matteuskyrkan', 10),
+  ('morka', 'stadsbiblioteket', 0),
+  ('morka', 'sven-harrys', 19),
+  ('morka', 't-banan', 3),
+  ('kakformar', 'bonniers-konsthall', 5),
+  ('kakformar', 'gustav-vasa-kyrka', 2),
+  ('kakformar', 'karlbergs-slott', 5),
+  ('kakformar', 'koppartalten', 1),
+  ('kakformar', 'norra-tornen', 2),
+  ('kakformar', 'matteuskyrkan', 5),
+  ('kakformar', 'stadsbiblioteket', 1),
+  ('kakformar', 'sven-harrys', 6),
+  ('coasters-runda', 'bonniers-konsthall', 8),
+  ('coasters-runda', 'gustav-vasa-kyrka', 8),
+  ('coasters-runda', 'karlbergs-slott', 8),
+  ('coasters-runda', 'koppartalten', 9),
+  ('coasters-runda', 'norra-tornen', 9),
+  ('coasters-runda', 'matteuskyrkan', 8),
+  ('coasters-runda', 'stadsbiblioteket', 7),
+  ('coasters-runda', 'sven-harrys', 8),
+  ('coasters-runda', 't-banan', 8),
+  ('coasters-tak', 'bonniers-konsthall', 5),
+  ('coasters-tak', 'gustav-vasa-kyrka', 6),
+  ('coasters-tak', 'karlbergs-slott', 3),
+  ('coasters-tak', 'koppartalten', 3),
+  ('coasters-tak', 'norra-tornen', 2),
+  ('coasters-tak', 'matteuskyrkan', 3),
+  ('coasters-tak', 'stadsbiblioteket', 3),
+  ('coasters-tak', 'sven-harrys', 4),
+  ('coasters-tak', 't-banan', 1)
 )
 insert into variant (id, artikel_id, motiv, antal_totalt, sortering)
-select a.id || '-' || m.nyckel, a.id, m.namn, 100, m.nr
-from motiv m cross join (values ('ljusa'), ('morka'), ('kakformar'), ('coasters')) a(id)
-where not (a.id = 'kakformar' and m.nyckel = 't-banan')
+select l.artikel || '-' || m.nyckel, l.artikel, m.namn, l.antal, m.nr
+from lager l join motiv m on m.nyckel = l.nyckel
 on conflict (id) do nothing;
 
 -- Etiketterna säljs som 10-pack med blandade motiv: 200 st blir 20 pack.
 insert into variant (id, artikel_id, motiv, antal_totalt, sortering) values
   ('etiketter', 'etiketter', '', 20, 1),
-  ('stjarnor', 'stjarnor', '', 5, 1),
-  ('band',     'band',     '', 100, 1)
+  ('elefantstjarnor', 'elefantstjarnor', '', 5, 1),
+  ('julstjarna',      'julstjarna',      '', 4, 1),
+  ('band',            'band',            '', 13, 1)
 on conflict (id) do nothing;

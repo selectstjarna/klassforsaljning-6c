@@ -76,7 +76,7 @@ async function supabaseApi() {
 // ---------------------------------------------------------------------------
 // Demoläge: samma regler som i databasen, men allt ligger i webbläsarens localStorage.
 // ---------------------------------------------------------------------------
-const NYCKEL = "klassforsaljning-6c-demo-v2";
+const NYCKEL = "klassforsaljning-6c-demo-v4";
 export const DEMOKOD = "123456";
 
 function demoStart() {
@@ -85,10 +85,10 @@ function demoStart() {
   // Några påhittade beställningar så att adminsidan har något att visa.
   const nu = Date.now(), h = 3600e3;
   const exempel = [
-    ["demo-1", "Eva Exempelsson", "Alva", "ny", [["ljusa-stadsbiblioteket", 2], ["morka-norra-tornen", 1]], 20 * h],
-    ["demo-2", "Omar Påhittad", "Leo", "betald", [["coasters-koppartalten", 6]], 30 * h],
+    ["demo-1", "Eva Exempelsson", "Alva", "ny", [["ljusa-karlbergs-slott", 2], ["morka-norra-tornen", 1]], 20 * h],
+    ["demo-2", "Omar Påhittad", "Leo", "betald", [["coasters-runda-koppartalten", 3], ["coasters-tak-gustav-vasa-kyrka", 3]], 30 * h],
     ["demo-2", "Omar Påhittad", "Leo", "ny", [["etiketter", 1]], 2 * h],
-    ["demo-3", "Lisa Låtsas", "Ines", "skickad", [["kakformar-gustav-vasa-kyrka", 3]], 50 * h],
+    ["demo-3", "Lisa Låtsas", "Ines", "skickad", [["kakformar-sven-harrys", 3]], 50 * h],
   ];
   for (const [id, namn, barn] of exempel) {
     if (!s.profiler.some(p => p.user_id === id)) s.profiler.push({ user_id: id, namn, epost: id + "@exempel.se", barn: [barn], skapad: new Date(nu - 60 * h).toISOString() });
