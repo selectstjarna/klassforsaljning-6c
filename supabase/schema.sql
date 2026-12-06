@@ -212,7 +212,7 @@ begin
   end if;
 
   create temp table if not exists _rader (variant_id text primary key, antal int) on commit drop;
-  delete from _rader;
+  delete from _rader where true;  -- "where true": Supabase (pg_safeupdate) vägrar DELETE utan WHERE
   insert into _rader
     select x.variant_id, sum(x.antal)::int
     from jsonb_to_recordset(coalesce(p_rader, '[]'::jsonb)) as x(variant_id text, antal int)
