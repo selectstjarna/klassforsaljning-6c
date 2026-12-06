@@ -58,6 +58,13 @@ function bildTagg(a, v, storlek = 38) {
     : `<img src="${esc(src)}" alt="" width="${storlek}" height="${storlek}" loading="lazy">`;
 }
 
+// Bild för en hel prisgrupp, med bildtext. Går att klicka upp.
+function gruppBild(g) {
+  if (!g.bild) return "";
+  return `<figure class="gruppbild"><button type="button" class="bildknapp" data-a="visabild" data-src="${esc(g.bild)}" data-alt="${esc(g.namn + ": " + g.bildtext)}" aria-label="Visa större bild: ${esc(g.namn)}"><img src="${esc(g.bild)}" alt="" loading="lazy"></button>`
+    + `<figcaption><b>${esc(g.namn)}</b> ${esc(g.bildtext || "")}</figcaption></figure>`;
+}
+
 const synligaVarianter = a => sorterade(katalog.varianter.filter(v => v.artikel_id === a.id && v.synlig));
 
 // Alla artiklar med motiv visas i en matris: motiven som rader, artiklarna som kolumner,
@@ -95,7 +102,9 @@ function matris(artiklar) {
       if (!v) return `<td class="${klass}" data-kol="${esc(a.id)}"><span class="mlabel">${esc(a.namn)}</span><span class="hint">–</span></td>`;
       return `<td class="${klass}" data-kol="${esc(a.id)}"><span class="mlabel">${esc(a.namn)}</span>${stepper(v)}${kvar(v.id) ? `<span class="kvar">${kvar(v.id)} kvar</span>` : ""}</td>`;
     }).join("")).join("");
-    const forsta = artiklar.map(a => katalog.varianter.find(x => x.artikel_id === a.id && x.motiv === m)).find(Boolean);
+    // Radens bild: första fotot av motivet i någon kolumn, annars platshållaren.
+    const iRaden = artiklar.map(a => katalog.varianter.find(x => x.artikel_id === a.id && x.motiv === m)).filter(Boolean);
+    const forsta = iRaden.find(v => v.bild) || iRaden[0];
     const forstaArt = artiklar.find(a => a.id === forsta.artikel_id);
     return `<tr><td class="img">${bildTagg(forstaArt, forsta)}</td><th scope="row">${esc(m)}</th>${celler}</tr>`;
   }).join("");
@@ -103,6 +112,7 @@ function matris(artiklar) {
   const huvud2 = grupper.map((g, gi) => g.artiklar.map((a, ai) => `<th class="cell${gi > 0 && ai === 0 ? " ny-grupp" : ""}" data-kol="${esc(a.id)}" title="${esc(a.namn)}">${g.artiklar.length > 1 ? esc(kortNamn(a, g)) : ""}</th>`).join("")).join("");
   return `<section class="block" id="matris">
     <div class="block-head"><h2>Vasastansmotiven</h2><p class="note">${note}</p></div>
+    ${grupper.some(g => g.bild) ? `<div class="gruppbilder">${grupper.map(gruppBild).join("")}</div>` : ""}
     <div class="scroll"><table class="grid matris"><thead><tr><th class="img" rowspan="2"></th><th rowspan="2">Motiv</th>${huvud1}</tr><tr>${huvud2}</tr></thead>
     <tbody>${rader}</tbody><tfoot>${summa(grupper)}</tfoot></table></div></section>`;
 }
@@ -181,7 +191,7 @@ function mobilMatris(artiklar) {
   return `<section class="block" id="matris">
     <div class="block-head"><h2>Vasastansmotiven</h2></div>
     <div class="flikar" role="tablist" aria-label="Vara">${flikar}</div>
-    <div class="flik-info"><p><b>${esc(a.namn)}</b> · ${esc(pristext(nivaer))}</p><p class="hint">${esc(a.beskrivning)} ${esc(blandtext(g, syskon, nivaer))}</p>${pris}</div>
+    <div class="flik-info">${gruppBild(g)}<p><b>${esc(a.namn)}</b> · ${esc(pristext(nivaer))}</p><p class="hint">${esc(a.beskrivning)} ${esc(blandtext(g, syskon, nivaer))}</p>${pris}</div>
     <table class="grid"><tbody>${rader}</tbody></table></section>`;
 }
 

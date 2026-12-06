@@ -12,9 +12,14 @@
 -- ---------------------------------------------------------------------------
 
 create table if not exists prisgrupp (
-  id    text primary key,
-  namn  text not null
+  id        text primary key,
+  namn      text not null,
+  -- En bild för hela gruppen, till exempel ljusa och mörka hängen bredvid varandra.
+  bild      text,
+  bildtext  text not null default ''
 );
+alter table prisgrupp add column if not exists bild text;
+alter table prisgrupp add column if not exists bildtext text not null default '';
 
 -- Prisnivåer: "1 för 45 kr", "3 för 120 kr". Ett köp får den billigaste kombinationen
 -- av nivåerna för det totala antalet i prisgruppen. Saknas nivån 1 går det bara att köpa
@@ -376,8 +381,11 @@ create policy bara_admin on barn_avstamning for all to authenticated
 -- Startdata
 -- ---------------------------------------------------------------------------
 
+insert into prisgrupp (id, namn, bild, bildtext) values
+  ('hangen',    'Hängen', 'img/hangen-jamforelse.jpg', 'Mörka (MDF) till vänster, ljusa (björkplywood) till höger.')
+on conflict (id) do nothing;
+
 insert into prisgrupp (id, namn) values
-  ('hangen',    'Hängen'),
   ('coasters',  'Glasunderlägg'),
   ('kakformar', 'Kakformar'),
   ('etiketter', 'Etiketter'),
@@ -471,6 +479,17 @@ insert into variant (id, artikel_id, motiv, antal_totalt, sortering)
 select l.artikel || '-' || m.nyckel, l.artikel, m.namn, l.antal, m.nr
 from lager l join motiv m on m.nyckel = l.nyckel
 on conflict (id) do nothing;
+
+-- Foton per motiv. Fler fylls i allteftersom de finns.
+update variant set bild = f.bild
+from (values
+  ('ljusa-bonniers-konsthall', 'img/ljusa-bonniers-konsthall.jpg'),
+  ('morka-bonniers-konsthall', 'img/morka-bonniers-konsthall.jpg'),
+  ('coasters-runda-karlbergs-slott', 'img/coasters-runda-karlbergs-slott.jpg'),
+  ('coasters-runda-koppartalten', 'img/coasters-runda-koppartalten.jpg'),
+  ('coasters-runda-sven-harrys', 'img/coasters-runda-sven-harrys.jpg')
+) as f(id, bild)
+where variant.id = f.id and variant.bild is null;
 
 -- Etiketterna säljs som 10-pack med blandade motiv: 200 st blir 20 pack.
 -- Fördelningen av stjärnor (4) och band (13) mellan varianterna är preliminär.

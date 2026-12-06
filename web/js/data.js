@@ -13,9 +13,9 @@ const MOTIV = [
 
 export function startKatalog() {
   const grupper = [
-    { id: "hangen", namn: "Hängen" },
+    { id: "hangen", namn: "Hängen", bild: "img/hangen-jamforelse.jpg", bildtext: "Mörka (MDF) till vänster, ljusa (björkplywood) till höger." },
     { id: "coasters", namn: "Glasunderlägg" },
-    { id: "kakformar", matris: true, namn: "Kakformar" },
+    { id: "kakformar", namn: "Kakformar" },
     { id: "etiketter", namn: "Etiketter" },
     { id: "stjarnor", namn: "Julstjärnor" },
     { id: "elefant", namn: "Stjärnhängen med elefant" },
@@ -43,6 +43,14 @@ export function startKatalog() {
     { id: "elefantstjarna", namn: "Stjärnhänge med elefant", beskrivning: "Röd pappersstjärna med vit elefant och rött band att hänga upp den i, i cellofanpåse.", prisgrupp: "elefant", sortering: 65, synlig: true, bild: null },
     { id: "band", namn: "Luciaband / hårband", beskrivning: "Rött sidenband att ha som luciaband eller hårband.", prisgrupp: "band", sortering: 70, synlig: true, bild: null },
   ];
+  // Foton per motiv. Samma lista finns i schema.sql.
+  const FOTON = {
+    "ljusa-bonniers-konsthall": "img/ljusa-bonniers-konsthall.jpg",
+    "morka-bonniers-konsthall": "img/morka-bonniers-konsthall.jpg",
+    "coasters-runda-karlbergs-slott": "img/coasters-runda-karlbergs-slott.jpg",
+    "coasters-runda-koppartalten": "img/coasters-runda-koppartalten.jpg",
+    "coasters-runda-sven-harrys": "img/coasters-runda-sven-harrys.jpg",
+  };
   // Lagret enligt inventeringen 6 december.
   const LAGER = [
     ["ljusa", "bonniers-konsthall", 12],
@@ -92,7 +100,7 @@ export function startKatalog() {
   ];
   const varianter = LAGER.map(([a, nyckel, antal]) => {
     const i = MOTIV.findIndex(m => m[0] === nyckel);
-    return { id: a + "-" + nyckel, artikel_id: a, motiv: MOTIV[i][1], antal_totalt: antal, sortering: i + 1, synlig: true, bild: null };
+    return { id: a + "-" + nyckel, artikel_id: a, motiv: MOTIV[i][1], antal_totalt: antal, sortering: i + 1, synlig: true, bild: FOTON[a + "-" + nyckel] || null };
   });
   const ovrigt = [
     ["etiketter", "etiketter", "", 20, null],

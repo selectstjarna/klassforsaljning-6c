@@ -214,3 +214,14 @@ table.grid { width: 100%; border-collapse: collapse; font-variant-numeric: tabul
 .badge { background: var(--warn-bg); color: var(--warn); border-radius: 999px; font-size: 12px; padding: 0 7px; font-weight: 700; }
 .flik-info { padding: 6px 10px 8px; display: grid; gap: 3px; border-bottom: 1px solid var(--line); }
 @media (prefers-reduced-motion: reduce) { .kort, .matris .markerad { transition: none; animation: none; } }
+
+/* Bild för en hel prisgrupp, till exempel ljusa och mörka hängen bredvid varandra */
+.gruppbilder { display: flex; flex-wrap: wrap; gap: 12px; padding: 10px; border-bottom: 1px solid var(--line); }
+.gruppbild { margin: 0; display: flex; gap: 10px; align-items: center; max-width: 420px; }
+.gruppbild img { width: 160px; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 6px; border: 1px solid var(--line); display: block; }
+.gruppbild figcaption { font-size: 13.5px; color: var(--muted); }
+.gruppbild figcaption b { display: block; color: var(--ink); }
+@media (max-width: 760px) {
+  .flik-info .gruppbild { margin-bottom: 6px; }
+  .flik-info .gruppbild img { width: 130px; }
+}
