@@ -22,7 +22,8 @@ p { margin: 0; }
 .top nav a { color: var(--on-accent); text-decoration: none; padding: 6px 10px; border-radius: 4px; font-weight: 600; font-size: 14px; }
 .top nav a[aria-current="page"] { background: rgba(255, 255, 255, .18); }
 .demo { background: var(--warn-bg); color: var(--warn); border-bottom: 1px solid #E8D3A8; font-size: 13.5px; }
-.demo .wrap { padding: 6px 12px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.demo .wrap { padding: 6px 12px; }
+.demo .btn { margin-left: 6px; }
 main { padding: 14px 0 120px; }
 .intro { margin-bottom: 14px; color: var(--muted); }
 .intro strong { color: var(--ink); }
@@ -56,6 +57,23 @@ table.grid { width: 100%; border-collapse: collapse; font-variant-numeric: tabul
 .grid .step input, .step input { width: 40px; height: 34px; border: 0; border-left: 1px solid var(--line); border-right: 1px solid var(--line); text-align: center; font-weight: 700; -moz-appearance: textfield; appearance: textfield; }
 .step input::-webkit-outer-spin-button, .step input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
 .step.has input { background: var(--accent-soft); }
+
+/* Matris: motiv som rader, artiklar som kolumner */
+.matris th[scope="row"] { font-size: 15px; font-weight: 600; color: var(--ink); text-transform: none; letter-spacing: 0; background: none; border-bottom: 1px solid var(--line-soft); padding: 5px 8px; }
+.matris tr:last-child th[scope="row"] { border-bottom: 0; }
+.matris .cell { text-align: center; white-space: nowrap; }
+.matris .kvar { display: block; font-size: 12px; color: var(--muted); margin-top: 1px; }
+.matris .mlabel { display: none; }
+@media (max-width: 600px) {
+  .matris thead { display: none; }
+  .matris tr { display: flex; flex-wrap: wrap; align-items: center; padding: 6px 4px 8px; border-bottom: 1px solid var(--line-soft); }
+  .matris tr:last-child { border-bottom: 0; }
+  .matris td, .matris th[scope="row"] { border: 0; }
+  .matris td.img { width: 44px; }
+  .matris th[scope="row"] { flex: 1 1 calc(100% - 48px); }
+  .matris td.cell { flex: 1 1 0; display: flex; flex-direction: column; align-items: center; padding: 2px; }
+  .matris .mlabel { display: block; font-size: 12px; font-weight: 700; color: var(--muted); margin-bottom: 2px; }
+}
 
 /* Knappar och fält */
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 38px; padding: 6px 14px; border: 1px solid var(--line); border-radius: 5px; background: var(--surface); font-weight: 600; cursor: pointer; text-decoration: none; color: var(--ink); }

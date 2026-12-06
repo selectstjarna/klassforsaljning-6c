@@ -49,11 +49,11 @@ ok(await pris("hangen", 4) === 16500, "4 hängen 165 kr");
 ok(await pris("hangen", 6) === 24000, "6 hängen 240 kr");
 ok(await pris("coasters", 6) === 18000, "6 coasters 180 kr");
 ok(await pris("coasters", 7) === null, "7 coasters går inte");
-ok(await pris("etiketter", 12) === 9500, "12 etiketter 95 kr");
+ok(await pris("etiketter", 2) === 13000, "två 10-pack etiketter 130 kr");
 
 // Anonym läser sortiment och lager men inte ordrar
 let r = await as("anon", "select count(*)::int n from variant");
-ok(r.rows?.[0].n === 44 + 2, "anon ser alla varianter (" + (r.rows?.[0].n ?? r.error) + ")");
+ok(r.rows?.[0].n === 9 + 9 + 8 + 9 + 3, "anon ser alla varianter (" + (r.rows?.[0].n ?? r.error) + ")");
 r = await as("anon", "select * from lager() where variant_id='ljusa-stadsbiblioteket'");
 ok(r.rows?.[0]?.kvar === 100, "anon ser lagret");
 r = await as("anon", "select * from bestallning");

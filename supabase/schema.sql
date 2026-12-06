@@ -370,7 +370,7 @@ create policy bara_admin on barn_avstamning for all to authenticated
 -- Tabellen admin har inga regler alls: den går bara att ändra från SQL Editor.
 
 -- ---------------------------------------------------------------------------
--- Startdata. Antalen är tillfälliga (100 per motiv) tills lagret är inräknat.
+-- Startdata. Antalen per motiv är tillfälliga (100) tills lagret är inräknat.
 -- ---------------------------------------------------------------------------
 
 insert into prisgrupp (id, namn) values
@@ -385,8 +385,7 @@ insert into prisniva (prisgrupp, antal, pris_ore) values
   ('hangen',     1,  4500),
   ('hangen',     3, 12000),
   ('coasters',   6, 18000),
-  ('etiketter',  1,  1000),
-  ('etiketter', 10,  7500),
+  ('etiketter',  1,  6500),
   ('stjarnor',   1, 10000),
   ('band',       1,  3500)
 on conflict (prisgrupp, antal) do nothing;
@@ -396,7 +395,7 @@ insert into artikel (id, namn, beskrivning, prisgrupp, sortering, synlig) values
   ('morka',     'Mörka hängen',  'Julgranshängen i MDF med Vasastansmotiv.',           'hangen',    20, true),
   ('kakformar', 'Kakformar',     'Pepparkaksform med stämpel och utstickare.',         'hangen',    30, true),
   ('coasters',  'Coasters',      'Underlägg i plywood med graverat motiv.',            'coasters',  40, true),
-  ('etiketter', 'Etiketter',     'Paketetiketter med Vasastansmotiv.',                 'etiketter', 50, true),
+  ('etiketter', 'Etiketter, 10-pack', '10 paketetiketter med blandade Vasastansmotiv.', 'etiketter', 50, true),
   ('stjarnor',  'Julstjärnor',   'Stjärna av sadelgjord.',                             'stjarnor',  60, false),
   ('band',      'Sidenband',     'Sidenband till paketen.',                            'band',      70, false)
 on conflict (id) do nothing;
@@ -414,11 +413,13 @@ with motiv(nr, namn, nyckel) as (values
 )
 insert into variant (id, artikel_id, motiv, antal_totalt, sortering)
 select a.id || '-' || m.nyckel, a.id, m.namn, 100, m.nr
-from motiv m cross join (values ('ljusa'), ('morka'), ('kakformar'), ('coasters'), ('etiketter')) a(id)
+from motiv m cross join (values ('ljusa'), ('morka'), ('kakformar'), ('coasters')) a(id)
 where not (a.id = 'kakformar' and m.nyckel = 't-banan')
 on conflict (id) do nothing;
 
+-- Etiketterna säljs som 10-pack med blandade motiv: 200 st blir 20 pack.
 insert into variant (id, artikel_id, motiv, antal_totalt, sortering) values
+  ('etiketter', 'etiketter', '', 20, 1),
   ('stjarnor', 'stjarnor', '', 5, 1),
   ('band',     'band',     '', 100, 1)
 on conflict (id) do nothing;
