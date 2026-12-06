@@ -114,22 +114,27 @@ class T:
         return int(r.inner_text()) if r.count() else 0
 
     def korgrad(self):
-        return self.page.inner_text("#cartbar") if self.page.locator("#cartbar .cartbar").count() else ""
+        """Varukorgen bredvid varorna: till höger på datorn, raden längst ner på mobilen."""
+        k = self.page.locator("#cartbar .minikorg:not(.tom)")
+        return k.inner_text() if k.count() else ""
 
     def text(self, sel="#view"):
         return self.page.inner_text(sel)
 
     # Varukorgen -----------------------------------------------------------
     def visa_variant(self, vid):
-        """På mobilen: byt till fliken där varianten finns."""
-        if not self.mobil:
+        """Går till varans sida om varianten inte redan syns (sortimentet är ett rutnät med en sida per vara)."""
+        if self.page.locator(f'#view [data-v="{vid}"]').count():
             return
-        art = next((a for a in sorted(MATRISARTIKLAR, key=len, reverse=True) if vid.startswith(a + "-")), None)
-        if art:
-            flik = self.page.locator(f'[data-a="flik"][data-id="{art}"]')
-            if flik.get_attribute("aria-selected") != "true":
-                flik.click()
-                self.vanta(150)
+        if not self.page.locator("#view .ruta[data-id]").count():
+            self.oppna("/")
+        if self.page.locator(f'#view [data-v="{vid}"]').count():  # listvyn visar allt
+            return
+        ids = self.page.locator("#view .ruta[data-id]").evaluate_all("els => els.map(e => e.dataset.id)")
+        art = max((a for a in ids if vid == a or vid.startswith(a + "-")), key=len)
+        self.page.click(f'#view .ruta[data-id="{art}"]')
+        self.page.wait_for_selector(f'#view [data-v="{vid}"]')
+        self.vanta(150)
 
     def plus(self, vid, n=1):
         self.visa_variant(vid)
@@ -146,8 +151,8 @@ class T:
             self.vanta(80)
 
     def till_kassan(self):
-        self.page.click("#cartbar >> text=Till beställning")
-        self.page.wait_for_selector('#view .block-head:has-text("Varukorg")')
+        self.page.locator('[data-a="till-kassan"]:visible').first.click()
+        self.page.wait_for_selector("#view .kassa-korg")
 
     # Inloggning -----------------------------------------------------------
     def skicka_epost(self, epost):
@@ -194,9 +199,9 @@ class T:
             else:
                 self.page.fill("#annat-barn", barn)
         self.page.click('form[data-form="bestall"] button[type="submit"]')
-        self.page.wait_for_selector("#view h2:has-text('Order ')")
+        self.page.wait_for_selector("#view .ordernr")
         self.vanta()
-        return re.search(r"Order (\w{4})", self.page.inner_text("#view h2")).group(1)
+        return re.search(r"Order (\w{4})", self.page.inner_text("#view .ordernr")).group(1)
 
     def kvar(self, vid):
         """Antal kvar som sortimentet visar för en variant (0 om slut)."""
@@ -206,9 +211,9 @@ class T:
         m = re.search(r"(\d+) kvar", t)
         if m:
             return int(m.group(1))
-        if "Slut" in t:
+        if "slut" in t.lower():
             return 0
-        return int(el.locator("td").nth(3).inner_text())  # övrigt-tabellen på datorn: kolumnen Kvar
+        raise Fel(f"hittar inte lagret för {vid}: {t!r}")
 
     def kan_oka(self, vid):
         """Finns en plusknapp som går att trycka på?"""

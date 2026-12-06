@@ -76,7 +76,7 @@ def s02(t):
 
     t.oppna("/")
     t.logga_in("bo@exempel.se")
-    t.kolla(t.page.locator("#matris").count() == 1, "hamnar bland varorna efter inloggningen")
+    t.kolla(t.page.locator("#sortiment").count() == 1, "hamnar bland varorna efter inloggningen")
     s = t.text(".statusrad")
     t.kolla("Hej Bo" in s and nr1 in s, "startsidan hälsar och visar den obetalda ordern")
     t.kolla(t.rakn("#/mina") == 1, "menyn visar en pågående beställning")
@@ -129,8 +129,8 @@ def s03(t):
     t.kolla("135 kr" in t.korgrad(), "2 hängen + 1 kakform = 135 kr, inte 120")
     t.bild("hangen-och-kakform")
     if not t.mobil:
-        fot = t.text("#matris tfoot")
-        t.kolla("90 kr" in fot and "45 kr" in fot, "summaraden under matrisen visar 90 kr och 45 kr")
+        priser = t.page.locator("#cartbar .mk-grupp .gp-pris b").all_inner_texts()
+        t.kolla(priser == ["90 kr", "45 kr"], f"varukorgen bredvid varorna visar 90 kr och 45 kr per grupp ({priser})")
 
 
 @scenario("S04")
@@ -256,22 +256,26 @@ def s07(t):
 
 @scenario("S08")
 def s08(t):
+    # Flikarna är varans sorter (t.ex. Ljusa/Mörka) och korten är varorna i sortimentet.
     t.oppna("/")
-    t.page.click('[data-a="flik"][data-id="morka"]')
+    t.page.click('.ruta[data-id="morka"]')
+    t.page.wait_for_selector('[data-a="sort"][data-id="morka"][aria-current]')
     t.plus("morka-bonniers-konsthall")
-    t.kolla(t.page.inner_text('[data-a="flik"][data-id="morka"] .badge') == "1", "fliken Mörka hängen visar 1")
-    t.page.click('.kort[data-id="kakformar"]')
+    t.kolla(t.page.inner_text('[data-a="sort"][data-id="morka"] .badge') == "1", "sorten Mörka visar 1")
+    t.oppna("/")
+    t.kolla("1 i korgen" in t.page.inner_text('.ruta[data-id="morka"]'), "kortet Mörka hängen visar 1 i korgen")
+    t.page.click('.ruta[data-id="kakformar"]')
     t.vanta(600)
-    t.kolla(t.page.get_attribute('[data-a="flik"][data-id="kakformar"]', "aria-selected") == "true", "kortet Kakformar byter flik")
-    t.bild("flik-kakformar")
+    t.kolla(t.page.evaluate("location.hash") == "#/vara/kakformar" and "Kakformar" in t.page.inner_text("#view h1"), "kortet Kakformar leder till kakformarna")
+    t.bild("kakformar")
 
-    t.page.locator('#matris [data-a="visabild"]').first.click()
+    t.page.locator('#motivtabell [data-a="visabild"]').first.click()
     t.page.wait_for_selector(".bildvisning")
     t.bild("bildvisning")
-    t.page.click(".bildvisning .btn")
+    t.page.click('.bildvisning [data-bv="stang"]')
     t.kolla(t.page.locator(".bildvisning").count() == 0, "bildvisningen stängs")
 
-    for route in ["/", "/kassa"]:
+    for route in ["/", "/vara/ljusa", "/kassa"]:
         t.oppna(route)
         t.kolla(t.page.evaluate("document.documentElement.scrollWidth <= window.innerWidth"), f"ingen sidledsskroll på {route}")
     t.logga_in("mobil@exempel.se", "Mo Bil", ["Mi Bil"], via_meny=False)

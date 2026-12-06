@@ -1,278 +1,436 @@
-// Föräldrasidan: sortiment, varukorg, inloggning, beställning, betalning och mina beställningar.
+// Föräldrasidan, förslag "ny layout": en vanlig webbutik.
+// Sortiment (rutnät eller lista) → varans sida med motivtabell → kassa → betalning med Swish.
+// Varukorgen ligger till höger på datorn och som en rad längst ner på mobilen.
+// Allt sortiment, alla priser och allt lager kommer från katalogen (api.katalog()).
 import { skapaApi, DEMO, DEMOKOD } from "./api.js";
-import { prisaKorg, pristext } from "./pricing.js";
+import { prisaKorg, pristext, kostnader, styckpris } from "./pricing.js";
 import { esc, kr, datum, statusPill, bild, kortPlatshallare, varuText, toast, bekraftat } from "./ui.js";
 import { swishLank, swishQrSvg, swishMeddelande, snyggtNummer } from "./swish.js";
 import { CONFIG } from "./config.js";
 
 const view = document.getElementById("view");
 const cartbar = document.getElementById("cartbar");
+const nav = document.getElementById("nav");
 const KORG = "klassforsaljning-6c-korg";
+const VY = "klassforsaljning-6c-vy";
 
 let api, katalog, session = null, profil = null, admin = false;
-let mina = [];  // inloggad förälders beställningar, för menyn och startsidan
-let korg = laddaKorg();
+let mina = [];            // den inloggades beställningar, för menyn och hälsningen
+let korg = laddaKorg();   // { variantId: antal }
+let vyLage = lasVy();     // "bilder" eller "lista" på startsidan
 const login = { epost: "", skickad: false, fel: "", upptagen: false };
-let valtBarn = null, annatBarn = "", bestallFel = "", upptagen = false;
-// På mobilen visas motivtabellen en artikel i taget, med flikar.
-const mobil = window.matchMedia("(max-width: 760px)");
-let mobilFlik = null;
+let valtBarn = null, annatBarn = "", bestallFel = "", upptagen = false, nyssLagd = null;
+let forraAntal = 0;
 
 function laddaKorg() { try { return JSON.parse(localStorage.getItem(KORG)) || {}; } catch (e) { return {}; } }
 function sparaKorg() { try { localStorage.setItem(KORG, JSON.stringify(korg)); } catch (e) { /* inget */ } }
+function lasVy() { try { return localStorage.getItem(VY) === "lista" ? "lista" : "bilder"; } catch (e) { return "bilder"; } }
 
+// ---------------------------------------------------------------------------
+// Katalogen
+// ---------------------------------------------------------------------------
 const variant = id => katalog.varianter.find(v => v.id === id);
 const artikel = id => katalog.artiklar.find(a => a.id === id);
+const grupp = id => katalog.grupper.find(g => g.id === id);
+const nivaer = gid => katalog.nivaer.filter(n => n.prisgrupp === gid).sort((a, b) => a.antal - b.antal);
 const saljs = v => v && v.synlig && artikel(v.artikel_id)?.synlig;
 const kvar = id => Math.max(0, katalog.kvar[id] ?? 0);
-const antalIKorg = () => Object.values(korg).reduce((n, x) => n + x, 0);
-const vNamn = v => artikel(v.artikel_id).namn + (v.motiv ? ", " + v.motiv : "");
 const sorterade = lista => lista.slice().sort((a, b) => a.sortering - b.sortering);
+const varianterAv = a => sorterade(katalog.varianter.filter(v => v.artikel_id === a.id && v.synlig));
+const synligaArtiklar = () => sorterade(katalog.artiklar.filter(a => a.synlig && varianterAv(a).length));
+const syskon = a => synligaArtiklar().filter(x => x.prisgrupp === a.prisgrupp);
+const antalIKorg = () => Object.values(korg).reduce((n, x) => n + x, 0);
+const iKorgen = a => varianterAv(a).reduce((n, v) => n + (korg[v.id] || 0), 0);
+const lista = ord => ord.length < 2 ? ord.join("") : ord.slice(0, -1).join(", ") + " och " + ord[ord.length - 1];
+const stor = s => s.charAt(0).toUpperCase() + s.slice(1);
 
-// Tar bort sådant ur korgen som inte längre säljs.
+// "Ljusa hängen" i gruppen "Hängen" blir "Ljusa".
+function kortNamn(a) {
+  const g = grupp(a.prisgrupp);
+  const bort = g.namn.toLowerCase().split(/\s+/);
+  return a.namn.split(/\s+/).filter(w => !bort.includes(w.toLowerCase())).join(" ") || a.namn;
+}
+// Namnet på en rad i varukorgen: "Ljusa hängen" + "Karlbergs slott".
+const radNamn = v => ({ vara: artikel(v.artikel_id).namn, variant: v.motiv || "" });
+
+// Hur priset blir: "3 för 120 kr + 1 × 45 kr". Samma billigaste kombination som pricing.js räknar fram.
+function uppdelning(gid, antal) {
+  const niv = nivaer(gid);
+  const kost = kostnader(niv, antal);
+  if (kost[antal] == null) return "";
+  const fallande = niv.slice().reverse();
+  const delar = new Map();
+  let k = antal;
+  while (k > 0) {
+    const n = fallande.find(x => x.antal <= k && kost[k - x.antal] != null && kost[k - x.antal] + x.pris_ore === kost[k]);
+    if (!n) break;
+    delar.set(n, (delar.get(n) || 0) + 1);
+    k -= n.antal;
+  }
+  return [...delar].map(([n, c]) => n.antal === 1 ? `${c} × ${kr(n.pris_ore)}` : `${c > 1 ? c + " × " : ""}${n.antal} för ${kr(n.pris_ore)}`).join(" + ");
+}
+
+// "Ljusa och mörka hängen räknas ihop i priset."
+function blandtext(gid) {
+  const g = grupp(gid);
+  const arts = synligaArtiklar().filter(a => a.prisgrupp === gid);
+  if (arts.length < 2) return arts[0]?.matris ? "Blanda motiven som du vill." : "";
+  const korta = arts.map(kortNamn);
+  const namn = korta.every((k, i) => k !== arts[i].namn)
+    ? lista(korta.map(k => k.toLowerCase())) + " " + g.namn.toLowerCase()
+    : lista(arts.map(a => a.namn.toLowerCase()));
+  return `${stor(namn)} räknas ihop i priset. Blanda sorter och motiv som du vill.`;
+}
+
+// ---------------------------------------------------------------------------
+// Små byggstenar
+// ---------------------------------------------------------------------------
+const IKON = {
+  korg: '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 8h14l-1.2 11.1a2 2 0 0 1-2 1.9H8.2a2 2 0 0 1-2-1.9z"/><path d="M9 10V6.5a3 3 0 0 1 6 0V10"/></svg>',
+  person: '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="8" r="3.8"/><path d="M4.5 20.5c.6-4 3.7-6.2 7.5-6.2s6.9 2.2 7.5 6.2"/></svg>',
+  kvitto: '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/></svg>',
+  rutnat: '<svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true" fill="currentColor"><rect x="2" y="2" width="7" height="7" rx="1.5"/><rect x="11" y="2" width="7" height="7" rx="1.5"/><rect x="2" y="11" width="7" height="7" rx="1.5"/><rect x="11" y="11" width="7" height="7" rx="1.5"/></svg>',
+  lista: '<svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true" fill="currentColor"><rect x="2" y="3" width="16" height="2.4" rx="1"/><rect x="2" y="8.8" width="16" height="2.4" rx="1"/><rect x="2" y="14.6" width="16" height="2.4" rx="1"/></svg>',
+  tips: '<svg viewBox="0 0 20 20" width="15" height="15" aria-hidden="true" fill="currentColor"><path d="M10 1.5l2.3 5.2 5.7.5-4.3 3.8 1.3 5.6L10 13.7l-5 2.9 1.3-5.6L2 7.2l5.7-.5z"/></svg>',
+  bock: '<svg viewBox="0 0 20 20" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10.5l4 4 8-9"/></svg>',
+  zoom: '<svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="8.5" cy="8.5" r="5.5"/><path d="M13 13l4.5 4.5M8.5 6v5M6 8.5h5"/></svg>',
+};
+
+// Antal: − [fält] +. Fältet går att skriva i, som en cell i ett kalkylark.
+function stepper(v) {
+  const n = korg[v.id] || 0, max = kvar(v.id);
+  const namn = esc(artikel(v.artikel_id).namn + (v.motiv ? ", " + v.motiv : ""));
+  return `<span class="steg${n ? " har" : ""}">`
+    + `<button type="button" data-a="dec" data-id="${esc(v.id)}" aria-label="${namn}: en mindre"${n ? "" : " disabled"}>−</button>`
+    + `<input type="text" inputmode="numeric" pattern="[0-9]*" data-antal="${esc(v.id)}" value="${n}" aria-label="Antal ${namn}" autocomplete="off">`
+    + `<button type="button" data-a="inc" data-id="${esc(v.id)}" aria-label="${namn}: en till"${n >= max ? " disabled" : ""}>+</button></span>`;
+}
+
+// Liten bild som går att klicka upp.
+function tumme(a, v, storlek = 44) {
+  const src = bild(a, v), foto = (v && v.bild) || a.bild;
+  const alt = a.namn + (v && v.motiv ? ", " + v.motiv : "");
+  const img = `<img src="${esc(src)}" alt="" width="${storlek}" height="${storlek}" loading="lazy">`;
+  return foto ? `<button type="button" class="tumme" data-a="visabild" data-src="${esc(src)}" data-alt="${esc(alt)}" aria-label="Visa större bild: ${esc(alt)}">${img}</button>` : img;
+}
+
+function lagerText(v) {
+  const k = kvar(v.id);
+  if (!k) return '<span class="slut-tagg">Slut</span>';
+  return k <= 2 ? `<span class="fa">Bara ${k} kvar</span>` : `${k} kvar`;
+}
+
+// Prisrad för en grupp i varukorgen: antal, hur priset blir, pris och tips.
+function gruppPris(r, kompakt) {
+  if (r.fel) return `<p class="fel">${esc(r.fel)}</p>`;
+  const spar = r.brutto > r.pris ? `<s>${kr(r.brutto)}</s> ` : "";
+  return `<div class="gp"><span class="gp-text"><b>${esc(grupp(r.id).namn)}</b>${kompakt ? "" : `, ${r.antal} st`}<span class="gp-upp">${esc(uppdelning(r.id, r.antal))}</span></span>`
+    + `<span class="gp-pris">${spar}<b>${kr(r.pris)}</b></span></div>`
+    + (r.tips ? `<p class="tips">${IKON.tips}<span>${esc(r.tips)}</span></p>` : "");
+}
+
+// ---------------------------------------------------------------------------
+// Startsidan: hälsning, kort introduktion och sortimentet
+// ---------------------------------------------------------------------------
+const pagaende = () => mina.filter(b => b.status === "ny" || b.status === "betald");
+const forNamn = () => (profil?.namn || "").trim().split(/\s+/)[0] || "";
+
+function statusRad() {
+  if (!session) return "";
+  const namn = forNamn() ? " " + esc(forNamn()) : "";
+  const obet = mina.filter(b => b.status === "ny");
+  const betalda = mina.filter(b => b.status === "betald");
+  const rader = [];
+  let knapp = "";
+  if (obet.length === 1) {
+    const b = obet[0];
+    rader.push(`Order <b>${esc(b.ordernummer)}</b> på <b>${kr(b.summa_ore)}</b> väntar på betalning.`);
+    knapp = `<a class="knapp primar" href="#/order/${esc(b.ordernummer)}">Betala med Swish</a>`;
+  } else if (obet.length > 1) {
+    rader.push(`${obet.length} beställningar väntar på betalning, <b>${kr(obet.reduce((s, b) => s + b.summa_ore, 0))}</b> totalt.`);
+    knapp = `<a class="knapp primar" href="#/mina">Visa och betala</a>`;
+  }
+  if (betalda.length) {
+    rader.push(`${betalda.length === 1 ? "En betald beställning packas" : betalda.length + " betalda beställningar packas"} och skickas med ${esc(lista([...new Set(betalda.map(b => b.barn))]))}.`);
+  }
+  if (!rader.length) {
+    return `<div class="statusrad"><p><b>Hej${namn}!</b> Du är inloggad.${mina.length ? ` <a href="#/mina">Mina beställningar</a>` : ""}</p></div>`;
+  }
+  return `<div class="statusrad aktiv${obet.length ? " varn" : ""}"><div><p><b>Hej${namn}!</b></p>${rader.map(r => `<p>${r}</p>`).join("")}</div>${knapp}</div>`;
+}
+
+function intro() {
+  const arts = synligaArtiklar();
+  const motivArt = arts.filter(a => a.matris);
+  const motiv = new Set(motivArt.flatMap(a => varianterAv(a).map(v => v.motiv))).size;
+  const grupper = [...new Set(motivArt.map(a => grupp(a.prisgrupp).namn.toLowerCase()))];
+  const text = motivArt.length
+    ? `${stor(lista(grupper))} med ${motiv} byggnader från Vasastan, och lite till paketen och granen.`
+    : "Lite till paketen och granen.";
+  // Den som redan har beställt behöver ingen introduktion på mobilen.
+  return `<section class="intro${session && mina.length ? " kort" : ""}">
+    <div class="intro-text"><p class="overrad">Klass ${esc(CONFIG.klass)} säljer</p>
+      <h1>Julsaker med Vasastansmotiv</h1>
+      <p>${esc(text)} Det här blev kvar efter julmarknaden. Överskottet går till klassresan.</p></div>
+    <ol class="sa-funkar">
+      <li><span><b>Välj</b> <span>varor och motiv</span></span></li>
+      <li><span><b>Beställ</b> <span>och betala med Swish</span></span></li>
+      <li><span><b>Få varorna</b> <span>med ditt barn</span></span></li>
+    </ol></section>`;
+}
+
+function vyStart() {
+  const arts = synligaArtiklar();
+  const vaxla = `<div class="vaxla" role="group" aria-label="Visa som">
+      <button type="button" data-a="vy" data-id="bilder" aria-pressed="${vyLage === "bilder"}">${IKON.rutnat}<span>Bilder</span></button>
+      <button type="button" data-a="vy" data-id="lista" aria-pressed="${vyLage === "lista"}">${IKON.lista}<span>Lista</span></button></div>`;
+  view.innerHTML = statusRad() + intro()
+    + `<div class="verktyg" id="sortiment"><h2>Sortiment <span class="hint">${arts.length} varor</span></h2>${vaxla}</div>`
+    + (vyLage === "lista" ? listvy(arts) : `<div class="rutnat">${arts.map(ruta).join("")}</div>`);
+}
+
+function ruta(a) {
+  const vs = varianterAv(a), niv = nivaer(a.prisgrupp);
+  const foto = a.bild || (vs.find(v => v.bild && kvar(v.id)) || vs.find(v => v.bild))?.bild || kortPlatshallare(a);
+  const st = styckpris(niv);
+  const paket = niv.filter(n => n.antal > 1);
+  const totKvar = vs.reduce((n, v) => n + kvar(v.id), 0);
+  const medLager = vs.filter(v => kvar(v.id)).length;
+  const lager = !totKvar ? '<span class="slut-tagg">Slut</span>'
+    : a.matris ? `${medLager} av ${vs.length} motiv i lager`
+    : vs.length > 1 ? `${vs.length} varianter · ${totKvar} kvar` : `${totKvar} kvar`;
+  const andra = syskon(a).filter(x => x.id !== a.id);
+  const n = iKorgen(a);
+  return `<a class="ruta${totKvar ? "" : " slut"}" href="#/vara/${esc(a.id)}" data-id="${esc(a.id)}">
+    <span class="ruta-bild"><img src="${esc(foto)}" alt="" loading="lazy">${n ? `<span class="i-korg">${IKON.bock}${n} i korgen</span>` : ""}</span>
+    <span class="ruta-text">
+      <span class="ruta-namn">${esc(a.namn)}</span>
+      <span class="ruta-pris"><b>${st != null ? kr(st) : esc(pristext(niv))}</b>${paket.map(p => `<span class="tagg">${p.antal} för ${kr(p.pris_ore)}</span>`).join("")}</span>
+      ${andra.length ? `<span class="ruta-blanda">Blandas med ${esc(lista(andra.map(x => x.namn.toLowerCase())))}</span>` : ""}
+      <span class="ruta-lager">${lager}</span>
+    </span></a>`;
+}
+
+// Listan: hela sortimentet i en tabell, för den som vill beställa snabbt.
+function listvy(arts) {
+  const kroppar = arts.map(a => {
+    const niv = nivaer(a.prisgrupp);
+    const andra = syskon(a).filter(x => x.id !== a.id);
+    const rader = varianterAv(a).map(v => rad(a, v, v.motiv || a.namn)).join("");
+    return `<tbody><tr class="lista-rubrik"><th colspan="4"><a href="#/vara/${esc(a.id)}">${esc(a.namn)}</a>`
+      + `<span class="lr-pris">${esc(pristext(niv))}${andra.length ? ` · blandas med ${esc(lista(andra.map(x => kortNamn(x).toLowerCase())))}` : ""}</span></th></tr>${rader}</tbody>`;
+  }).join("");
+  return `<table class="tabell motiv lista" data-galleri><thead><tr><th class="tumme-k"><span class="sr">Bild</span></th><th>Vara</th><th class="num">I lager</th><th class="num antal-k">Antal</th></tr></thead>${kroppar}</table>`;
+}
+
+function rad(a, v, namn) {
+  const n = korg[v.id] || 0, k = kvar(v.id);
+  return `<tr data-v="${esc(v.id)}" class="${n ? "vald" : ""}${!k && !n ? " slut" : ""}" data-bild="${esc(bild(a, v))}" data-alt="${esc(a.namn + (v.motiv ? ", " + v.motiv : ""))}">
+    <td class="tumme-k">${tumme(a, v)}</td>
+    <th scope="row">${esc(namn)}<span class="lager-m">${lagerText(v)}</span></th>
+    <td class="num lager">${lagerText(v)}</td>
+    <td class="num antal-k">${k || n ? stepper(v) : ""}</td></tr>`;
+}
+
+// ---------------------------------------------------------------------------
+// En vara: bild, pris, sorter och en tabell med motiven
+// ---------------------------------------------------------------------------
+function vyVara(id) {
+  const a = artikel(id);
+  if (!a || !a.synlig || !varianterAv(a).length) {
+    view.innerHTML = `<div class="tomt"><p>Den varan finns inte längre.</p><p><a class="knapp primar" href="#/">Till sortimentet</a></p></div>`;
+    return;
+  }
+  const g = grupp(a.prisgrupp), niv = nivaer(g.id), vs = varianterAv(a), sys = syskon(a);
+  const forsta = vs.find(v => v.bild && kvar(v.id)) || vs.find(v => v.bild) || vs[0];
+  const huvud = (forsta && forsta.bild) || a.bild || kortPlatshallare(a);
+  const huvudAlt = a.namn + (forsta?.motiv && forsta.bild ? ", " + forsta.motiv : "");
+  const st = styckpris(niv);
+  const paket = niv.filter(n => n.antal > 1);
+  const r = prisaKorg(katalog, korg).grupper.find(x => x.id === g.id);
+
+  const sorter = sys.length > 1 ? `<div class="sorter" role="group" aria-label="Sort">${sys.map(x => {
+    const f = varianterAv(x).find(v => v.bild && kvar(v.id)) || varianterAv(x).find(v => v.bild);
+    const n = iKorgen(x);
+    return `<a class="sort" href="#/vara/${esc(x.id)}" data-a="sort" data-id="${esc(x.id)}"${x.id === a.id ? ' aria-current="true"' : ""}>`
+      + `<img src="${esc(f ? f.bild : kortPlatshallare(x))}" alt="" width="36" height="36"><span>${esc(kortNamn(x))}</span>`
+      + `${n ? `<span class="badge">${n}</span>` : ""}</a>`;
+  }).join("")}</div>` : "";
+
+  const stege = niv.length > 1 ? `<div class="prisstege">
+      <table><tr><th scope="row">Antal</th>${niv.map(n => `<td>${n.antal} st</td>`).join("")}</tr>
+      <tr><th scope="row">Pris</th>${niv.map(n => `<td><b>${kr(n.pris_ore)}</b></td>`).join("")}</tr>
+      <tr><th scope="row">Per st</th>${niv.map(n => `<td>${kr(Math.round(n.pris_ore / n.antal))}</td>`).join("")}</tr></table>
+      <p>${esc(blandtext(g.id))} Priset räknas automatiskt till det billigaste.</p></div>` : "";
+
+  const rubrik = a.matris ? "Välj motiv och antal" : vs.length > 1 ? "Välj variant och antal" : "Antal";
+  const rader = vs.map(v => rad(a, v, v.motiv || a.namn)).join("");
+  const summa = r ? `<div class="gruppsumma">${gruppPris(r)}</div>`
+    : `<div class="gruppsumma tom"><p class="hint">Fyll i antal, så ser du priset här.</p></div>`;
+  const brod = sys.length > 1 ? `<span>${esc(g.namn)}</span><span aria-hidden="true">›</span>` : "";
+
+  view.innerHTML = `<nav class="smula" aria-label="Du är här"><a href="#/">Sortiment</a><span aria-hidden="true">›</span>${brod}<span aria-current="page">${esc(a.namn)}</span></nav>
+    <article class="produkt" data-galleri>
+      <div class="produkt-media">
+        <button type="button" class="huvudbild" id="huvudbild" data-a="visabild" data-src="${esc(huvud)}" data-alt="${esc(huvudAlt)}" aria-label="Visa större bild">
+          <img src="${esc(huvud)}" alt="${esc(huvudAlt)}"><span class="zoom">${IKON.zoom}Förstora</span></button>
+        ${g.bild ? `<figure class="gruppbild"><button type="button" class="tumme" data-a="visabild" data-src="${esc(g.bild)}" data-alt="${esc(g.bildtext || g.namn)}" aria-label="Visa större bild: ${esc(g.namn)}"><img src="${esc(g.bild)}" alt="" loading="lazy"></button><figcaption>${esc(g.bildtext || "")}</figcaption></figure>` : ""}
+      </div>
+      <div class="produkt-info">
+        <h1>${esc(a.namn)}</h1>
+        <p class="produkt-pris"><b>${st != null ? kr(st) : esc(pristext(niv))}</b>${st != null && paket.length ? '<span class="hint">styck</span>' : ""}${paket.map(p => `<span class="tagg">${p.antal} för ${kr(p.pris_ore)}</span>`).join("")}</p>
+        <p class="beskr">${esc(a.beskrivning || "")}</p>
+        ${sorter}
+        ${stege}
+        <h2 class="valj">${rubrik}</h2>
+        <table class="tabell motiv" id="motivtabell"><tbody>${rader}</tbody></table>
+        ${summa}
+        <p class="vidare"><a class="knapp" href="#/">‹ Fler varor</a><a class="knapp primar" href="#/kassa" data-a="till-kassan">Till kassan</a></p>
+      </div>
+    </article>`;
+}
+
+// ---------------------------------------------------------------------------
+// Varukorgen: till höger på datorn, en rad längst ner på mobilen
+// ---------------------------------------------------------------------------
+function ritaKorg(route) {
+  const handla = route === "" || route === "vara";
+  document.body.classList.toggle("med-korg", handla);
+  const n = antalIKorg();
+  document.body.classList.toggle("korgrad", handla && n > 0);
+  if (!handla) { cartbar.innerHTML = ""; return; }
+  if (!n) { cartbar.innerHTML = tomKorg(); return; }
+  const p = prisaKorg(katalog, korg);
+  const perGrupp = {};
+  for (const id of Object.keys(korg)) {
+    const v = variant(id);
+    if (v) (perGrupp[artikel(v.artikel_id).prisgrupp] ||= []).push(v);
+  }
+  const grupper = p.grupper.map(r => {
+    const vs = perGrupp[r.id].sort((a, b) => artikel(a.artikel_id).sortering - artikel(b.artikel_id).sortering || a.sortering - b.sortering);
+    const rader = vs.map(v => {
+      const { vara, variant: vt } = radNamn(v);
+      return `<li><span class="mk-n">${korg[v.id]}</span><span class="mk-t">${esc(vara)}${vt ? `<small>${esc(vt)}</small>` : ""}</span>`
+        + `<button type="button" class="mk-bort" data-a="bort" data-id="${esc(v.id)}" aria-label="Ta bort ${esc(vara)} ${esc(vt)}">×</button></li>`;
+    }).join("");
+    return `<div class="mk-grupp"><ul>${rader}</ul>${gruppPris(r)}</div>`;
+  }).join("");
+  const tipsMobil = p.grupper.filter(r => r.fel || r.tips)
+    .map(r => r.fel ? `<p class="fel">${esc(r.fel)}</p>` : `<p class="tips">${IKON.tips}<span>${esc(grupp(r.id).namn)}: ${esc(r.tips)}</span></p>`).join("");
+  cartbar.innerHTML = `<div class="minikorg">
+    <div class="mk-dator">
+      <h2>Varukorg <span class="hint">${n} st</span></h2>
+      ${grupper}
+      ${p.rabatt ? `<div class="mk-rad"><span>Mängdrabatt</span><span class="rabatt">−${kr(p.rabatt)}</span></div>` : ""}
+      <div class="mk-rad mk-tot"><span>Totalt</span><b>${p.ok ? kr(p.summa) : "–"}</b></div>
+      <a class="knapp primar bred" href="#/kassa" data-a="till-kassan">Till kassan</a>
+      <p class="hint mk-not">Du betalar med Swish när du har beställt.</p>
+    </div>
+    <div class="mk-mobil">
+      ${tipsMobil ? `<div class="mk-tips">${tipsMobil}</div>` : ""}
+      <div class="mk-bar"><a class="mk-sum" href="#/kassa"><span>${n} ${n === 1 ? "vara" : "varor"}${p.rabatt ? ` · rabatt ${kr(p.rabatt)}` : ""}</span><b>${p.ok ? kr(p.summa) : "–"}</b></a>
+        <a class="knapp primar" href="#/kassa" data-a="till-kassan">Till kassan</a></div>
+    </div></div>`;
+}
+
+// Tom varukorg på datorn: prislistan för mängdpriserna i stället.
+function tomKorg() {
+  const rader = katalog.grupper.map(g => {
+    const niv = nivaer(g.id);
+    if (niv.length < 2 || !synligaArtiklar().some(a => a.prisgrupp === g.id)) return "";
+    const arts = synligaArtiklar().filter(a => a.prisgrupp === g.id);
+    const sorter = arts.length > 1 ? `<small>${esc(arts.map(a => kortNamn(a).toLowerCase()).join(" + "))}</small>` : "";
+    return `<tr><th scope="row">${esc(g.namn)}${sorter}</th><td>${niv.map(n => n.antal === 1 ? `${kr(n.pris_ore)} st` : `${n.antal} för ${kr(n.pris_ore)}`).join("<br>")}</td></tr>`;
+  }).join("");
+  return `<div class="minikorg tom"><div class="mk-dator">
+    <h2>Varukorg</h2><p class="hint">Tom än så länge. Välj en vara och fyll i antal.</p>
+    ${rader ? `<h3>Mängdpriser</h3><table class="pristabell"><tbody>${rader}</tbody></table>
+    <p class="hint">Sorterna i samma grupp räknas ihop, så du kan blanda motiv och sorter fritt. Det billigaste priset räknas fram automatiskt.</p>` : ""}
+  </div></div>`;
+}
+
+function andraAntal(id, n) {
+  const v = variant(id);
+  if (!v) return;
+  const max = kvar(id);
+  n = Number.isFinite(n) ? Math.floor(n) : 0;
+  if (n > max) toast(max ? `Det finns bara ${max} kvar.` : "Den är slut.", true);
+  n = Math.max(0, Math.min(n, max));
+  if (n) korg[id] = n; else delete korg[id];
+  sparaKorg();
+  render();
+}
+
 function stadaKorg() {
   for (const id of Object.keys(korg)) if (!korg[id] || !saljs(variant(id))) delete korg[id];
   sparaKorg();
 }
 
 // ---------------------------------------------------------------------------
-// Sortiment
+// Menyn
 // ---------------------------------------------------------------------------
-// Antal: en liten +-knapp så länge inget är valt, och − antal + när något ligger i korgen.
-// Samma mönster som i appar för mat- och matvaruleveranser.
-function stepper(v) {
-  const n = korg[v.id] || 0, max = kvar(v.id), namn = esc(vNamn(v));
-  if (max === 0 && n === 0) return '<span class="hint">Slut</span>';
-  if (!n) return `<button type="button" class="add" data-a="inc" data-id="${esc(v.id)}" aria-label="Lägg till ${namn}">+</button>`;
-  return `<span class="step">`
-    + `<button type="button" data-a="dec" data-id="${esc(v.id)}" aria-label="${namn}: en mindre">−</button>`
-    + `<span class="n" aria-live="polite" aria-label="${n} st ${namn}">${n}</span>`
-    + `<button type="button" data-a="inc" data-id="${esc(v.id)}" aria-label="${namn}: en till"${n >= max ? " disabled" : ""}>+</button></span>`;
-}
-
-// Bild i en tabellcell. Riktiga foton går att klicka upp i större format.
-function bildTagg(a, v, storlek = 38) {
-  const src = bild(a, v), foto = (v && v.bild) || a.bild;
-  const alt = a.namn + (v && v.motiv ? ", " + v.motiv : "");
-  return foto
-    ? `<button type="button" class="bildknapp" data-a="visabild" data-src="${esc(src)}" data-alt="${esc(alt)}" aria-label="Visa större bild: ${esc(alt)}"><img src="${esc(src)}" alt="" width="${storlek}" height="${storlek}" loading="lazy"></button>`
-    : `<img src="${esc(src)}" alt="" width="${storlek}" height="${storlek}" loading="lazy">`;
-}
-
-// Bild för en hel prisgrupp, med bildtext. Går att klicka upp.
-function gruppBild(g) {
-  if (!g.bild) return "";
-  return `<figure class="gruppbild"><button type="button" class="bildknapp" data-a="visabild" data-src="${esc(g.bild)}" data-alt="${esc(g.namn + ": " + g.bildtext)}" aria-label="Visa större bild: ${esc(g.namn)}"><img src="${esc(g.bild)}" alt="" loading="lazy"></button>`
-    + `<figcaption><b>${esc(g.namn)}</b> ${esc(g.bildtext || "")}</figcaption></figure>`;
-}
-
-const synligaVarianter = a => sorterade(katalog.varianter.filter(v => v.artikel_id === a.id && v.synlig));
-
-// Alla artiklar med motiv visas i en matris: motiven som rader, artiklarna som kolumner,
-// med prisgrupperna som rubriker över sina kolumner.
-function blandtext(g, artiklar, nivaer) {
-  const minsta = Math.min(...nivaer.map(n => n.antal));
-  const namn = artiklar.map(a => kortNamn(a, g).toLowerCase()).join(", ").replace(/, ([^,]*)$/, " och $1");
-  if (!nivaer.some(n => n.antal === 1)) return `${g.namn} säljs ${minsta} st åt gången${artiklar.length > 1 ? `, blanda ${namn} och motiven` : ", blanda motiven"} som du vill.`;
-  if (artiklar.length > 1) return `${g.namn}: ${namn} räknas ihop i priset, så du kan blanda fritt.`;
-  return "";
-}
-
-// Kort kolumnrubrik: "Ljusa hängen" under "Hängen" blir "Ljusa".
-function kortNamn(a, g) {
-  const ord = g.namn.toLowerCase().split(/\s+/);
-  const kvar = a.namn.split(/\s+/).filter(w => !ord.includes(w.toLowerCase())).join(" ");
-  return kvar || a.namn;
-}
-
-function matris(artiklar) {
-  const grupper = [];
-  for (const a of artiklar) {
-    const sista = grupper[grupper.length - 1];
-    if (sista && sista.id === a.prisgrupp) sista.artiklar.push(a);
-    else grupper.push({ ...katalog.grupper.find(g => g.id === a.prisgrupp), artiklar: [a] });
+function ritaMeny(aktiv) {
+  const n = antalIKorg(), p = pagaende().length;
+  const obetalda = mina.some(b => b.status === "ny");
+  const pris = n ? prisaKorg(katalog, korg) : null;
+  const rakn = (x, varn) => x ? `<span class="rakn${varn ? " varn" : ""}">${x}</span>` : "";
+  const cur = id => aktiv === id ? ' aria-current="page"' : "";
+  nav.innerHTML = `
+    <a href="#/" class="nav-sortiment"${cur("")}>Sortiment</a>
+    <a href="#/mina"${cur("mina")} aria-label="Mina beställningar${p ? `, ${p} pågående${obetalda ? ", väntar på betalning" : ""}` : ""}">
+      <span class="ikon">${IKON.kvitto}${rakn(p, obetalda)}</span><span class="etikett"><span class="lang">Mina beställningar</span><span class="kort">Beställningar</span></span></a>
+    <a href="#/konto"${cur("konto")} aria-label="${session ? `Konto, inloggad som ${esc(profil?.namn || session.epost)}` : "Logga in"}">
+      <span class="ikon">${IKON.person}</span><span class="etikett namn">${session ? esc(forNamn() || "Konto") : "Logga in"}</span></a>
+    <a href="#/kassa" class="nav-korg"${cur("kassa")} aria-label="Varukorg${n ? `, ${n} varor` : ", tom"}">
+      <span class="ikon">${IKON.korg}${rakn(n)}</span><span class="etikett"><span class="lang">${pris && pris.ok ? kr(pris.summa) : "Varukorg"}</span><span class="kort">Varukorg</span></span></a>`;
+  if (n > forraAntal) {
+    const r = nav.querySelector(".nav-korg .rakn");
+    if (r) r.classList.add("puls");
   }
-  const motiv = [];
-  for (const a of artiklar) for (const v of synligaVarianter(a)) if (!motiv.includes(v.motiv)) motiv.push(v.motiv);
-  // Beskrivningarna står redan på korten ovanför; här bara det som gäller priset.
-  const note = grupper.map(g => esc(blandtext(g, g.artiklar, katalog.nivaer.filter(n => n.prisgrupp === g.id)))).filter(Boolean).join(" ")
-    + " Välj motiv med plusknapparna.";
-  const rader = motiv.map(m => {
-    const celler = grupper.map((g, gi) => g.artiklar.map((a, ai) => {
-      const v = katalog.varianter.find(x => x.artikel_id === a.id && x.motiv === m && x.synlig);
-      const klass = "cell" + (gi > 0 && ai === 0 ? " ny-grupp" : "");
-      if (!v) return `<td class="${klass}" data-kol="${esc(a.id)}"><span class="mlabel">${esc(a.namn)}</span><span class="hint">–</span></td>`;
-      return `<td class="${klass}" data-kol="${esc(a.id)}" data-v="${esc(v.id)}"><span class="mlabel">${esc(a.namn)}</span>${stepper(v)}${kvar(v.id) ? `<span class="kvar">${kvar(v.id)} kvar</span>` : ""}</td>`;
-    }).join("")).join("");
-    // Radens bild: första fotot av motivet i någon kolumn, annars platshållaren.
-    const iRaden = artiklar.map(a => katalog.varianter.find(x => x.artikel_id === a.id && x.motiv === m)).filter(Boolean);
-    const forsta = iRaden.find(v => v.bild) || iRaden[0];
-    const forstaArt = artiklar.find(a => a.id === forsta.artikel_id);
-    return `<tr><td class="img">${bildTagg(forstaArt, forsta)}</td><th scope="row">${esc(m)}</th>${celler}</tr>`;
-  }).join("");
-  const huvud1 = grupper.map((g, gi) => `<th colspan="${g.artiklar.length}" class="cell ghead${gi > 0 ? " ny-grupp" : ""}">${esc(g.namn)}<span class="gpris">${esc(pristext(katalog.nivaer.filter(n => n.prisgrupp === g.id)))}</span></th>`).join("");
-  const huvud2 = grupper.map((g, gi) => g.artiklar.map((a, ai) => `<th class="cell${gi > 0 && ai === 0 ? " ny-grupp" : ""}" data-kol="${esc(a.id)}" title="${esc(a.namn)}">${g.artiklar.length > 1 ? esc(kortNamn(a, g)) : ""}</th>`).join("")).join("");
-  return `<section class="block" id="matris">
-    <div class="block-head"><h2>Vasastansmotiven</h2><p class="note">${note}</p></div>
-    ${grupper.some(g => g.bild) ? `<div class="gruppbilder">${grupper.map(gruppBild).join("")}</div>` : ""}
-    <div class="scroll"><table class="grid matris"><thead><tr><th class="img" rowspan="2"></th><th rowspan="2">Motiv</th>${huvud1}</tr><tr>${huvud2}</tr></thead>
-    <tbody>${rader}</tbody><tfoot>${summa(grupper)}</tfoot></table></div></section>`;
-}
-
-// Summarader under matrisen: valt antal per kolumn och pris per prisgrupp.
-function summa(grupper) {
-  const p = prisaKorg(katalog, korg);
-  const antal = a => katalog.varianter.filter(v => v.artikel_id === a.id).reduce((n, v) => n + (korg[v.id] || 0), 0);
-  const rad1 = grupper.map((g, gi) => g.artiklar.map((a, ai) => {
-    const n = antal(a);
-    return `<td class="cell${gi > 0 && ai === 0 ? " ny-grupp" : ""}"><span class="mlabel">${esc(a.namn)}</span>${n ? `<b>${n} st</b>` : '<span class="hint">0</span>'}</td>`;
-  }).join("")).join("");
-  const rad2 = grupper.map((g, gi) => {
-    const r = p.grupper.find(x => x.id === g.id);
-    let txt = '<span class="hint">–</span>';
-    if (r) {
-      txt = r.pris == null ? `<span class="err">${esc(r.fel)}</span>`
-        : `<b>${kr(r.pris)}</b>${r.brutto > r.pris ? ` <s class="hint">${kr(r.brutto)}</s>` : ""}${r.tips ? `<span class="tips">${esc(r.tips)}</span>` : ""}`;
-    }
-    return `<td colspan="${g.artiklar.length}" class="cell gsum${gi > 0 ? " ny-grupp" : ""}"><span class="mlabel">${esc(g.namn)}</span>${txt}</td>`;
-  }).join("");
-  return `<tr class="tot"><td class="img"></td><th scope="row">Valt</th>${rad1}</tr>`
-    + `<tr class="tot"><td class="img"></td><th scope="row">Pris</th>${rad2}</tr>`;
-}
-
-// Artiklar utan motiv samlas i en egen tabell med en rad per artikel.
-function ovrigt(artiklar) {
-  const rader = artiklar.flatMap(a => synligaVarianter(a).map(v => {
-    const nivaer = katalog.nivaer.filter(n => n.prisgrupp === a.prisgrupp);
-    return `<tr class="${kvar(v.id) || korg[v.id] ? "" : "slut"}" id="art-${esc(a.id)}" data-v="${esc(v.id)}">
-      <td class="img stor">${bildTagg(a, v, 56)}</td>
-      <td><b>${esc(a.namn)}${v.motiv ? ", " + esc(v.motiv.toLowerCase()) : ""}</b> <b class="show-sm-inline">${esc(pristext(nivaer))}</b><br><span class="hint">${esc(a.beskrivning)}</span></td>
-      <td class="num hide-sm">${esc(pristext(nivaer))}</td>
-      <td class="num hide-sm">${kvar(v.id)}</td>
-      <td class="num">${stepper(v)}<span class="kvar show-sm">${kvar(v.id)} kvar</span></td></tr>`;
-  })).join("");
-  return `<section class="block" id="ovrigt"><div class="block-head"><h2>Till paketen och granen</h2></div>
-    <table class="grid"><thead><tr><th class="img stor"></th><th>Vara</th><th class="num hide-sm">Pris</th><th class="num hide-sm">Kvar</th><th class="num">Antal</th></tr></thead>
-    <tbody>${rader}</tbody></table></section>`;
-}
-
-// Startsidan: en introduktion och ett kort per artikel. Korten leder ner till beställningen.
-function landning(artiklar) {
-  const kort = artiklar.map(a => {
-    // Kortets bild: artikelns egen, annars första motivet som har foto och finns kvar.
-    const foto = a.bild || (synligaVarianter(a).find(v => v.bild && kvar(v.id)) || synligaVarianter(a).find(v => v.bild))?.bild;
-    const nivaer = katalog.nivaer.filter(n => n.prisgrupp === a.prisgrupp);
-    const kvarTot = synligaVarianter(a).reduce((n, v) => n + kvar(v.id), 0);
-    const motiv = synligaVarianter(a).filter(v => v.motiv && kvar(v.id)).length;
-    const info = a.matris ? `${motiv} motiv kvar` : synligaVarianter(a).length > 1 ? `${synligaVarianter(a).length} varianter` : `${kvarTot} kvar`;
-    return `<button type="button" class="kort" data-a="gatill" data-id="${esc(a.id)}">
-      <img src="${esc(foto || kortPlatshallare(a))}" alt="" loading="lazy">
-      <span class="kort-text"><b>${esc(a.namn)}</b><span class="kort-pris">${esc(pristext(nivaer))}</span>
-      <span class="hint">${esc(a.beskrivning)}</span><span class="kort-info">${esc(info)}</span></span></button>`;
-  }).join("");
-  return `<section class="hero"><h2>Julsaker med Vasastansmotiv</h2>
-    <p>Julgranshängen, glasunderlägg och pepparkaksformar med byggnader från Vasastan, och lite till paketen och granen. Det här blev kvar efter 6C:s julmarknad, och allt överskott går till klassresan.</p>
-    <ol class="sa-gar-det-till"><li><span><b>Välj</b> motiv och antal nedan.</span></li><li><span><b>Betala</b> med Swish när du har beställt.</span></li><li><span><b>Få varorna</b> med ditt barn till skolan.</span></li></ol>
-    <p><button type="button" class="btn primary" data-a="gatill" data-id="bestall">Börja beställa</button></p></section>
-    <div class="kort-grid">${kort}</div>`;
-}
-
-// Mobil: en flik per artikel och en kort lista med motiven.
-function mobilMatris(artiklar) {
-  if (!artiklar.some(a => a.id === mobilFlik)) mobilFlik = artiklar[0].id;
-  const a = artiklar.find(x => x.id === mobilFlik);
-  const g = katalog.grupper.find(x => x.id === a.prisgrupp);
-  const nivaer = katalog.nivaer.filter(n => n.prisgrupp === g.id);
-  const syskon = artiklar.filter(x => x.prisgrupp === a.prisgrupp);
-  const valt = x => katalog.varianter.filter(v => v.artikel_id === x.id).reduce((n, v) => n + (korg[v.id] || 0), 0);
-  const flikar = artiklar.map(x => `<button type="button" role="tab" data-a="flik" data-id="${esc(x.id)}" aria-selected="${x.id === a.id}">${esc(x.namn)}${valt(x) ? `<span class="badge">${valt(x)}</span>` : ""}</button>`).join("");
-  const rader = synligaVarianter(a).map(v => `<tr class="${kvar(v.id) || korg[v.id] ? "" : "slut"}" data-v="${esc(v.id)}">
-      <td class="img">${bildTagg(a, v)}</td><td>${esc(v.motiv)}<br><span class="hint">${kvar(v.id) ? kvar(v.id) + " kvar" : "Slut"}</span></td>
-      <td class="num">${kvar(v.id) || korg[v.id] ? stepper(v) : ""}</td></tr>`).join("");
-  const r = prisaKorg(katalog, korg).grupper.find(x => x.id === g.id);
-  const pris = !r ? "" : r.pris == null ? `<p class="err">${esc(r.fel)}</p>`
-    : `<p><b>${esc(g.namn)}: ${r.antal} st, ${kr(r.pris)}</b>${r.brutto > r.pris ? ` <s class="hint">${kr(r.brutto)}</s>` : ""}${r.tips ? `<br><span class="tips">${esc(r.tips)}</span>` : ""}</p>`;
-  return `<section class="block" id="matris">
-    <div class="block-head"><h2>Vasastansmotiven</h2></div>
-    <div class="flikar" role="tablist" aria-label="Vara">${flikar}</div>
-    <div class="flik-info">${gruppBild(g)}<p><b>${esc(a.namn)}</b> · ${esc(pristext(nivaer))}</p><p class="hint">${esc(a.beskrivning)} ${esc(blandtext(g, syskon, nivaer))}</p>${pris}</div>
-    <table class="grid"><tbody>${rader}</tbody></table></section>`;
-}
-
-function vySortiment() {
-  const synliga = sorterade(katalog.artiklar.filter(a => a.synlig && synligaVarianter(a).length));
-  const medMotiv = synliga.filter(a => a.matris);
-  const utanMotiv = synliga.filter(a => !a.matris);
-  view.innerHTML = statusRad() + landning(synliga)
-    + `<h2 class="sektion" id="bestall">Beställ</h2>`
-    + (medMotiv.length ? (mobil.matches ? mobilMatris(medMotiv) : matris(medMotiv)) : "")
-    + (utanMotiv.length ? ovrigt(utanMotiv) : "");
-  // Visa den valda fliken även om den ligger utanför skärmen i sidled.
-  const flik = view.querySelector('.flikar [aria-selected="true"]');
-  if (flik) flik.parentElement.scrollLeft = flik.offsetLeft - flik.parentElement.offsetLeft - 10;
-}
-
-function ritaKorgrad() {
-  const n = antalIKorg();
-  const route = location.hash.replace(/^#\/?/, "").split("/")[0];
-  if (!n || route !== "") { cartbar.innerHTML = ""; return; }
-  const p = prisaKorg(katalog, korg);
-  const rad2 = p.grupper.map(g => g.fel ? `<span class="err">${esc(g.fel)}</span>` : g.tips ? `<span class="tips">${esc(g.namn)}: ${esc(g.tips)}</span>` : "").filter(Boolean).join("");
-  cartbar.innerHTML = `<div class="cartbar"><div class="wrap">
-    <div class="sum"><span>${n} st i varukorgen${p.rabatt ? ` · rabatt ${kr(p.rabatt)}` : ""}</span><b>${p.ok ? kr(p.summa) : "–"}</b>${rad2}</div>
-    <a class="btn primary" href="#/kassa">Till beställning</a></div></div>`;
-}
-
-function andraAntal(id, n) {
-  const v = variant(id);
-  if (!v) return;
-  n = Math.max(0, Math.min(Number.isFinite(n) ? Math.floor(n) : 0, kvar(id)));
-  if (n) korg[id] = n; else delete korg[id];
-  sparaKorg();
-  render();
+  forraAntal = n;
 }
 
 // ---------------------------------------------------------------------------
 // Inloggning och profil
 // ---------------------------------------------------------------------------
-function loginHtml(rubrik) {
+function loginHtml(rubrik, text) {
+  const steg = `<ol class="ministeg" aria-label="Steg"><li${!login.skickad ? ' aria-current="step"' : ' class="klar"'}>E-post</li><li${login.skickad ? ' aria-current="step"' : ""}>Kod</li><li>Klart</li></ol>`;
   if (!login.skickad) {
-    return `<form class="form" data-form="epost">
-      ${rubrik ? `<p><strong>${esc(rubrik)}</strong></p>` : ""}
-      <p class="hint">Vi skickar en kod till din e-post. Du behöver inget lösenord.</p>
-      <div class="field"><label for="epost">E-postadress</label>
-        <input id="epost" type="email" autocomplete="email" inputmode="email" required value="${esc(login.epost)}"></div>
-      ${login.fel ? `<p class="err">${esc(login.fel)}</p>` : ""}
-      <div><button class="btn primary" type="submit"${login.upptagen ? " disabled" : ""}>Skicka kod</button></div></form>`;
+    return `<form class="form" data-form="epost" novalidate>
+      ${rubrik ? `<h2>${esc(rubrik)}</h2>` : ""}${steg}
+      <p class="hint">${esc(text || "Vi mejlar en engångskod till dig. Du behöver inget lösenord.")}</p>
+      <label class="falt"><span>E-postadress</span>
+        <input id="epost" type="email" autocomplete="email" inputmode="email" required placeholder="namn@exempel.se" value="${esc(login.epost)}"></label>
+      ${login.fel ? `<p class="err fel">${esc(login.fel)}</p>` : ""}
+      <button class="knapp primar bred" type="submit"${login.upptagen ? " disabled" : ""}>Skicka kod</button></form>`;
   }
   return `<form class="form" data-form="kod">
-    <p>Vi har skickat en kod till <strong>${esc(login.epost)}</strong>. Hittar du den inte? Titta i skräpposten.</p>
-    ${DEMO ? `<p class="msg warn">Demoläge: koden är ${DEMOKOD}.</p>` : ""}
-    <div class="field"><label for="kod">Kod</label>
-      <input id="kod" class="kod" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="10" required></div>
-    ${login.fel ? `<p class="err">${esc(login.fel)}</p>` : ""}
-    <div class="btns"><button class="btn primary" type="submit"${login.upptagen ? " disabled" : ""}>Logga in</button>
-      <button class="btn" type="button" data-a="nykod">Skicka ny kod</button>
-      <button class="btn" type="button" data-a="bytepost">Byt e-post</button></div></form>`;
+    ${rubrik ? `<h2>${esc(rubrik)}</h2>` : ""}${steg}
+    <p>Vi har skickat en kod till <b>${esc(login.epost)}</b>. Hittar du den inte? Titta i skräpposten.</p>
+    ${DEMO ? `<p class="demo-not">Demoläge: koden är <b>${DEMOKOD}</b>.</p>` : ""}
+    <label class="falt"><span>Kod från mejlet</span>
+      <input id="kod" class="kod" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="10" required placeholder="••••••"></label>
+    ${login.fel ? `<p class="err fel">${esc(login.fel)}</p>` : ""}
+    <button class="knapp primar bred" type="submit"${login.upptagen ? " disabled" : ""}>Logga in</button>
+    <p class="lankar"><button class="lank" type="button" data-a="nykod">Skicka ny kod</button><button class="lank" type="button" data-a="bytepost">Byt e-post</button></p></form>`;
 }
 
-function profilHtml(rubrik) {
-  const barn = (profil?.barn || []).concat([""]);
+function profilHtml(rubrik, knapptext = "Spara") {
+  const barn = (profil?.barn || []).concat(profil?.barn?.length ? [] : [""]);
   return `<form class="form" data-form="profil">
-    ${rubrik ? `<p><strong>${esc(rubrik)}</strong></p>` : ""}
-    <div class="field"><label for="namn">Ditt namn</label>
-      <input id="namn" type="text" autocomplete="name" required value="${esc(profil?.namn || "")}"></div>
-    <div class="field"><span class="label">Förälder till</span>
-      <p class="hint">Barnets för- och efternamn. Har du flera barn i klassen, eller handlar du som släkting, skriv alla du kan skicka med.</p>
-      <div class="rows" id="barnrader">${barn.map(b => `<div class="row-in"><input type="text" data-barn value="${esc(b)}" placeholder="Förnamn Efternamn" aria-label="Barnets namn"></div>`).join("")}</div>
-      <div><button class="btn small" type="button" data-a="merbarn">+ Ett barn till</button></div></div>
-    <div><button class="btn primary" type="submit">Spara</button></div></form>`;
+    ${rubrik ? `<h2>${esc(rubrik)}</h2>` : ""}
+    <label class="falt"><span>Ditt namn</span>
+      <input id="namn" type="text" autocomplete="name" required placeholder="Förnamn Efternamn" value="${esc(profil?.namn || "")}"></label>
+    <div class="falt"><span>Ditt barn i klassen</span>
+      <div class="barnrader" id="barnrader">${barn.map(b => `<input type="text" data-barn value="${esc(b)}" placeholder="Förnamn Efternamn" aria-label="Barnets namn">`).join("")}</div>
+      <button class="lank" type="button" data-a="merbarn">+ Ett barn till</button>
+      <small class="hint">Varorna skickas med barnet. Är du släkt, skriv barnet du handlar via.</small></div>
+    <button class="knapp primar bred" type="submit">${esc(knapptext)}</button></form>`;
 }
 
 async function laddaSession() {
   session = await api.session();
   profil = session ? await api.profil() : null;
-  // Adminlänken syns bara för den som finns i admin-tabellen.
   admin = false;
   if (session) { try { admin = !!(await api.arAdmin()); } catch { admin = false; } }
   await laddaMina();
@@ -283,210 +441,248 @@ async function laddaMina() {
   if (session) { try { mina = await api.minaBestallningar(); } catch { mina = []; } }
 }
 
-const pagaende = () => mina.filter(b => b.status === "ny" || b.status === "betald");
-const forNamn = () => (profil?.namn || "").trim().split(/\s+/)[0] || "Konto";
-
-// Ikoner i menyn (enkla linjeikoner).
-const IKON = {
-  korg: '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h2l2.4 11.2a1 1 0 0 0 1 .8h8.9a1 1 0 0 0 1-.8L20 8H6.2"/><circle cx="9" cy="20" r="1.3"/><circle cx="17" cy="20" r="1.3"/></svg>',
-  person: '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg>',
-};
-
-// Menyn: antal pågående beställningar, varukorgen och vem som är inloggad, som i de flesta webbutiker.
-function ritaMeny(aktiv) {
-  const n = antalIKorg(), p = pagaende().length;
-  const lank = (href, id, html, etikett) => `<a href="${href}"${aktiv === id ? ' aria-current="page"' : ""}${etikett ? ` aria-label="${esc(etikett)}"` : ""}>${html}</a>`;
-  const rakn = (x, varnar) => x ? `<span class="rakn${varnar ? " varn" : ""}">${x}</span>` : "";
-  const obetalda = mina.some(b => b.status === "ny");
-  document.getElementById("nav").innerHTML = [
-    lank("#/", "", "Sortiment"),
-    lank("#/mina", "mina", `<span class="lang">Mina beställningar</span><span class="kort-etikett">Beställningar</span>${rakn(p, obetalda)}`,
-      `Mina beställningar${p ? `, ${p} pågående` : ""}`),
-    lank("#/kassa", "kassa", `${IKON.korg}<span class="lang">Varukorg</span>${rakn(n)}`, `Varukorg${n ? `, ${n} varor` : ", tom"}`),
-    session ? lank("#/konto", "konto", `${IKON.person}<span class="namn">${esc(forNamn())}</span>`, `Konto, inloggad som ${profil?.namn || session.epost}`)
-      : lank("#/konto", "konto", `${IKON.person}<span>Logga in</span>`),
-    admin ? '<a href="admin.html">Admin</a>' : "",
-  ].join("");
-}
-
-// Överst på startsidan för inloggade: hälsning och läget för deras beställningar.
-function statusRad() {
-  if (!session) return "";
-  const namn = forNamn() === "Konto" ? "" : " " + esc(forNamn());
-  const obet = mina.filter(b => b.status === "ny");
-  const betalda = mina.filter(b => b.status === "betald");
-  const delar = [];
-  if (obet.length === 1) {
-    const b = obet[0];
-    delar.push(`Order <b>${esc(b.ordernummer)}</b> på ${kr(b.summa_ore)} väntar på betalning. <a class="btn small primary" href="#/order/${esc(b.ordernummer)}">Betala med Swish</a>`);
-  } else if (obet.length > 1) {
-    delar.push(`${obet.length} beställningar väntar på betalning, ${kr(obet.reduce((s, b) => s + b.summa_ore, 0))} totalt. <a class="btn small primary" href="#/mina">Visa och betala</a>`);
-  }
-  if (betalda.length) delar.push(`${betalda.length === 1 ? "En betald beställning packas" : betalda.length + " betalda beställningar packas"} och skickas med ${esc([...new Set(betalda.map(b => b.barn))].join(" och "))}.`);
-  if (!delar.length) return `<p class="statusrad">Hej${namn}! Du är inloggad. ${mina.length ? `<a href="#/mina">Mina beställningar</a>` : ""}</p>`;
-  return `<div class="statusrad aktiv${obet.length ? " varn" : ""}"><p><b>Hej${namn}!</b></p>${delar.map(d => `<p>${d}</p>`).join("")}</div>`;
-}
-
 // ---------------------------------------------------------------------------
 // Kassan
 // ---------------------------------------------------------------------------
-function korgTabell(redigerbar) {
+function kassaSteg(aktivt) {
+  const steg = ["Logga in", "Välj barn", "Betala"];
+  return `<ol class="kassasteg">${steg.map((s, i) => `<li class="${i < aktivt ? "klar" : i === aktivt ? "aktiv" : ""}"${i === aktivt ? ' aria-current="step"' : ""}><span class="nr">${i < aktivt ? IKON.bock : i + 1}</span>${s}</li>`).join("")}</ol>`;
+}
+
+function korgTabell() {
   const p = prisaKorg(katalog, korg);
   const perGrupp = {};
   for (const id of Object.keys(korg)) {
     const v = variant(id);
     (perGrupp[artikel(v.artikel_id).prisgrupp] ||= []).push(v);
   }
-  let rader = "";
-  for (const g of p.grupper) {
-    const vs = perGrupp[g.id].sort((a, b) => artikel(a.artikel_id).sortering - artikel(b.artikel_id).sortering || a.sortering - b.sortering);
-    rader += vs.map(v => {
-      const over = korg[v.id] > kvar(v.id);
-      return `<tr><td class="img"><img src="${esc(bild(artikel(v.artikel_id), v))}" alt="" width="38" height="38"></td>
-        <td>${esc(artikel(v.artikel_id).namn)}${v.motiv ? `<br><span class="hint">${esc(v.motiv)}</span>` : ""}${over ? `<br><span class="err">Bara ${kvar(v.id)} kvar</span>` : ""}</td>
-        <td class="num">${redigerbar ? stepper(v) : korg[v.id]}</td></tr>`;
-    }).join("");
-    const pris = g.pris == null ? "–" : g.brutto > g.pris ? `<s class="hint">${kr(g.brutto)}</s> ${kr(g.pris)}` : kr(g.pris);
-    rader += `<tr class="sub"><td></td><td>${esc(g.namn)}, ${g.antal} st${g.fel ? `<br><span class="err">${esc(g.fel)}</span>` : g.tips ? `<br><span class="tips">${esc(g.tips)}</span>` : ""}</td><td class="num">${pris}</td></tr>`;
+  let html = "";
+  for (const r of p.grupper) {
+    const vs = perGrupp[r.id].sort((a, b) => artikel(a.artikel_id).sortering - artikel(b.artikel_id).sortering || a.sortering - b.sortering);
+    html += `<tbody>` + vs.map(v => {
+      const a = artikel(v.artikel_id), over = korg[v.id] > kvar(v.id);
+      return `<tr data-v="${esc(v.id)}"><td class="tumme-k">${tumme(a, v)}</td>
+        <td><a class="kt-namn" href="#/vara/${esc(a.id)}">${esc(a.namn)}</a>${v.motiv ? `<span class="kt-var">${esc(v.motiv)}</span>` : ""}${over ? `<span class="fel">Bara ${kvar(v.id)} kvar</span>` : ""}</td>
+        <td class="num antal-k">${stepper(v)}</td></tr>`;
+    }).join("") + `<tr class="delsumma"><td colspan="3">${gruppPris(r)}</td></tr></tbody>`;
   }
-  rader += `<tr class="sum"><td></td><td>Att betala${p.rabatt ? ` <span class="hint">(rabatt ${kr(p.rabatt)})</span>` : ""}</td><td class="num">${p.ok ? kr(p.summa) : "–"}</td></tr>`;
-  return { html: `<table class="grid"><thead><tr><th class="img"></th><th>Vara</th><th class="num">Antal</th></tr></thead><tbody>${rader}</tbody></table>`, pris: p };
+  return { html: `<table class="tabell korgtabell" data-galleri>${html}</table>`, pris: p };
+}
+
+function senasteBarn() {
+  const barn = profil?.barn || [];
+  const senaste = mina.find(b => barn.includes(b.barn));
+  return senaste ? senaste.barn : barn[0] ?? "";
 }
 
 function vyKassa() {
   stadaKorg();
   if (!antalIKorg()) {
-    view.innerHTML = `<div class="block"><div class="form"><p>Varukorgen är tom.</p><p><a class="btn primary" href="#/">Till sortimentet</a></p></div></div>`;
+    view.innerHTML = `<h1 class="sidrubrik">Varukorg</h1><div class="tomt"><p>Varukorgen är tom.</p><p><a class="knapp primar" href="#/">Till sortimentet</a></p></div>`;
     return;
   }
-  const t = korgTabell(true);
+  const t = korgTabell(), p = t.pris;
   const forMycket = Object.keys(korg).some(id => korg[id] > kvar(id));
-  let steg;
-  if (!session) steg = loginHtml("Logga in för att beställa");
-  else if (!profil) steg = profilHtml("Vem är du?");
+  let steg, aktivt;
+  if (!session) { aktivt = 0; steg = loginHtml("Logga in för att beställa", "Vi mejlar en engångskod. Varukorgen finns kvar när du har loggat in."); }
+  else if (!profil) { aktivt = 0; steg = profilHtml("Vem är du?", "Fortsätt"); }
   else {
+    aktivt = 1;
     const barn = profil.barn || [];
-    if (valtBarn == null) valtBarn = barn[0] ?? "";
+    if (valtBarn == null) valtBarn = senasteBarn();
     const annat = !barn.includes(valtBarn);
     steg = `<form class="form" data-form="bestall">
-      <p>Beställer som <strong>${esc(profil.namn)}</strong> (${esc(session.epost)}). <a href="#/konto">Ändra</a></p>
-      <fieldset class="field" style="border:0;padding:0;margin:0"><legend class="label">Vilket barn ska varorna skickas med?</legend>
-        ${barn.map(b => `<label class="radio"><input type="radio" name="barn" value="${esc(b)}"${valtBarn === b ? " checked" : ""}> ${esc(b)}</label>`).join("")}
-        <label class="radio"><input type="radio" name="barn" value=""${annat ? " checked" : ""}> ${barn.length ? "Ett annat barn:" : "Barnets namn:"}</label>
-        <input type="text" id="annat-barn" placeholder="Förnamn Efternamn" value="${esc(annatBarn)}" aria-label="Barnets namn" style="max-width:420px;min-height:40px;padding:6px 10px;border:1px solid var(--line);border-radius:5px">
+      <h2>Vilket barn ska ta med varorna?</h2>
+      <fieldset class="barnval"><legend class="sr">Barn</legend>
+        ${barn.map(b => `<label class="val"><input type="radio" name="barn" value="${esc(b)}"${valtBarn === b ? " checked" : ""}><span>${esc(b)}</span></label>`).join("")}
+        <label class="val annat"><input type="radio" name="barn" value=""${annat ? " checked" : ""}><span>${barn.length ? "Ett annat barn" : "Barnets namn"}</span>
+          <input type="text" id="annat-barn" placeholder="Förnamn Efternamn" value="${esc(annatBarn)}" aria-label="Barnets namn"></label>
       </fieldset>
-      ${bestallFel ? `<p class="err">${esc(bestallFel)}</p>` : ""}
-      <div><button class="btn primary" type="submit"${!t.pris.ok || forMycket || upptagen ? " disabled" : ""}>Lägg beställning${t.pris.ok ? ", " + kr(t.pris.summa) : ""}</button></div>
-      ${!t.pris.ok ? `<p class="err">Rätta varukorgen ovanför först.</p>` : ""}
-      <p class="hint">Efter beställningen får du ett ordernummer och en Swish-kod att betala med.</p></form>`;
+      <p class="hint">Varorna delas ut i skolan när betalningen har kommit in.</p>
+      ${bestallFel ? `<p class="err fel">${esc(bestallFel)}</p>` : ""}
+      ${!p.ok ? `<p class="err fel">Rätta varukorgen först.</p>` : ""}
+      <button class="knapp primar stor bred" type="submit"${!p.ok || forMycket || upptagen ? " disabled" : ""}>Lägg beställning${p.ok ? ` · ${kr(p.summa)}` : ""}</button>
+      <p class="hint center">Sedan får du ett ordernummer och betalar med Swish.</p>
+      <p class="som">Beställer som <b>${esc(profil.namn)}</b>, ${esc(session.epost)}. <a href="#/konto">Ändra</a></p></form>`;
   }
-  view.innerHTML = `<section class="block"><div class="block-head"><h2>Varukorg</h2></div>${t.html}</section>
-    <section class="block"><div class="block-head"><h2>Beställ</h2></div>${steg}</section>`;
+  view.innerHTML = `<div class="kassa-topp"><h1 class="sidrubrik">Kassa</h1>${kassaSteg(aktivt)}</div>
+    <div class="kassa">
+      <section class="kassa-korg"><h2>Varukorg <span class="hint">${antalIKorg()} st</span></h2>${t.html}
+        <p><a href="#/">‹ Fortsätt handla</a></p></section>
+      <aside class="kassa-sida">
+        <div class="box summering"><h2>Att betala</h2>
+          <div class="mk-rad"><span>Varor</span><span>${p.ok ? kr(p.summa + p.rabatt) : "–"}</span></div>
+          ${p.rabatt ? `<div class="mk-rad"><span>Mängdrabatt</span><span class="rabatt">−${kr(p.rabatt)}</span></div>` : ""}
+          <div class="mk-rad"><span>Leverans</span><span>Med barnet, 0 kr</span></div>
+          <div class="mk-rad mk-tot"><span>Totalt</span><b>${p.ok ? kr(p.summa) : "–"}</b></div></div>
+        <div class="box">${steg}</div>
+      </aside></div>`;
 }
 
 // ---------------------------------------------------------------------------
 // En beställning och betalningen
 // ---------------------------------------------------------------------------
 async function vyOrder(nr) {
-  if (!session) { view.innerHTML = `<section class="block"><div class="block-head"><h2>Order ${esc(nr)}</h2></div>${loginHtml("Logga in för att se beställningen")}</section>`; return; }
+  if (!session) { view.innerHTML = `<div class="smal">${loginHtml("Logga in för att se beställningen")}</div>`; return; }
   const b = await api.bestallning(nr);
-  if (!b) { view.innerHTML = `<p class="msg bad">Hittar ingen beställning ${esc(nr)} på ditt konto.</p><p><a href="#/mina">Mina beställningar</a></p>`; return; }
+  if (!b) { view.innerHTML = `<div class="tomt"><p>Hittar ingen beställning ${esc(nr)} på ditt konto.</p><p><a class="knapp" href="#/mina">Mina beställningar</a></p></div>`; return; }
   const rader = b.bestallning_rad.map(r => {
     const v = variant(r.variant_id), a = v && artikel(v.artikel_id);
-    return `<tr><td class="img">${a ? `<img src="${esc(bild(a, v))}" alt="" width="38" height="38">` : ""}</td>
-      <td>${a ? esc(a.namn) : "Okänd vara"}${v?.motiv ? `<br><span class="hint">${esc(v.motiv)}</span>` : ""}</td><td class="num">${r.antal}</td></tr>`;
+    return `<tr><td class="tumme-k">${a ? `<img src="${esc(bild(a, v))}" alt="" width="40" height="40">` : ""}</td>
+      <td><span class="kt-namn">${a ? esc(a.namn) : "Okänd vara"}</span>${v?.motiv ? `<span class="kt-var">${esc(v.motiv)}</span>` : ""}</td><td class="num">${r.antal} st</td></tr>`;
   }).join("");
   const status = {
-    ny: `Väntar på betalning. När betalningen är avprickad skickas varorna med <strong>${esc(b.barn)}</strong>.`,
-    betald: `Betald ${datum(b.betald)}. Varorna packas och skickas med <strong>${esc(b.barn)}</strong>.`,
-    skickad: `Skickad med <strong>${esc(b.barn)}</strong> ${datum(b.skickad)}.`,
+    ny: `När betalningen har kommit in skickas varorna med <b>${esc(b.barn)}</b>.`,
+    betald: `Betald ${datum(b.betald)}. Varorna packas och skickas med <b>${esc(b.barn)}</b>.`,
+    skickad: `Skickad med <b>${esc(b.barn)}</b> ${datum(b.skickad)}.`,
     avbruten: `Beställningen är avbruten.`,
   }[b.status];
+  const tack = nyssLagd === b.ordernummer && b.status === "ny";
   let betala = "";
   if (b.status === "ny") {
     const lank = swishLank(b.ordernummer, b.summa_ore);
-    betala = `<section class="block"><div class="block-head"><h2>Betala med Swish</h2></div>
-      ${!CONFIG.swishNummer ? `<p class="msg warn" style="margin:10px">Swish-numret är inte inställt än. Koden nedan är bara ett exempel.</p>` : ""}
-      <div class="pay"><div class="qr">${swishQrSvg(b.ordernummer, b.summa_ore)}</div>
-      <div><p class="belopp">${kr(b.summa_ore)}</p>
-        <dl><dt>Swish till</dt><dd>${esc(snyggtNummer(CONFIG.swishNummer) || "–")}${CONFIG.swishNamn ? `, ${esc(CONFIG.swishNamn)}` : ""}</dd>
+    betala = `<section class="box betala">
+      <div class="betala-info">
+        <p class="overrad">Att betala</p>
+        <p class="belopp">${kr(b.summa_ore)}</p>
+        <dl class="swishdata"><dt>Swish till</dt><dd>${esc(snyggtNummer(CONFIG.swishNummer) || "–")}${CONFIG.swishNamn ? ` · ${esc(CONFIG.swishNamn)}` : ""}</dd>
           <dt>Meddelande</dt><dd>${esc(swishMeddelande(b.ordernummer))}</dd></dl>
-        <p style="margin-top:10px"><a class="btn primary" href="${esc(lank)}">Öppna Swish</a></p>
-        <ol><li>På mobilen: tryck <b>Öppna Swish</b>. På datorn: skanna koden med Swish-appen.</li>
-          <li>Belopp och meddelande är redan ifyllda. Godkänn med BankID.</li>
-          <li>Swishar du på annat sätt: skriv <b>${esc(b.ordernummer)}</b> i meddelandet.</li></ol></div></div></section>`;
+        <a class="knapp primar stor bred swishknapp" href="${esc(lank)}">Öppna Swish</a>
+        <p class="hint">Belopp och meddelande är redan ifyllda. Godkänn med BankID. Swishar du på annat sätt, skriv <b>${esc(b.ordernummer)}</b> i meddelandet.</p>
+      </div>
+      <div class="betala-qr"><div class="qr">${swishQrSvg(b.ordernummer, b.summa_ore)}</div>
+        <p class="hint"><span class="bara-dator">Skanna med Swish-appen i mobilen.</span><span class="bara-mobil">Betalar du från en annan telefon? Skanna koden.</span></p></div>
+      ${!CONFIG.swishNummer ? `<p class="fel">Swish-numret är inte inställt än. Koden är bara ett exempel.</p>` : ""}
+    </section>`;
   }
-  view.innerHTML = `<section class="block"><div class="block-head"><h2>Order ${esc(b.ordernummer)}</h2>${statusPill(b.status)}<p class="note">Lagd ${datum(b.skapad)}</p></div>
-    <div class="form" style="padding-bottom:4px"><p>${status}</p></div>
-    <table class="grid"><thead><tr><th class="img"></th><th>Vara</th><th class="num">Antal</th></tr></thead><tbody>${rader}
-    ${b.rabatt_ore ? `<tr class="sub"><td></td><td>Rabatt</td><td class="num">−${kr(b.rabatt_ore)}</td></tr>` : ""}
-    <tr class="sum"><td></td><td>Summa</td><td class="num">${kr(b.summa_ore)}</td></tr></tbody></table></section>
-    ${betala}
-    <p class="btns"><a class="btn" href="#/mina">Mina beställningar</a>${b.status === "ny" ? `<button class="btn danger" type="button" data-a="avbryt" data-id="${esc(b.id)}">Avbryt beställningen</button>` : ""}</p>`;
+  view.innerHTML = `${b.status === "ny" ? `<div class="kassa-topp">${tack ? '<p class="tack">' + IKON.bock + " Tack! Beställningen är lagd.</p>" : ""}${kassaSteg(2)}</div>` : ""}
+    <div class="order">
+      <div class="order-huvud"><h2 class="ordernr">Order ${esc(b.ordernummer)}</h2>${statusPill(b.status)}<span class="hint">Lagd ${datum(b.skapad)}</span></div>
+      <p class="order-status">${status}</p>
+      <div class="order-grid">
+        ${betala}
+        <section class="box order-varor"><h3>Varor</h3>
+          <table class="tabell korgtabell"><tbody>${rader}</tbody></table>
+          ${b.rabatt_ore ? `<div class="mk-rad"><span>Mängdrabatt</span><span class="rabatt">−${kr(b.rabatt_ore)}</span></div>` : ""}
+          <div class="mk-rad mk-tot"><span>Summa</span><b>${kr(b.summa_ore)}</b></div>
+        </section>
+      </div>
+      <p class="knapprad"><a class="knapp" href="#/mina">Mina beställningar</a><a class="knapp" href="#/">Till sortimentet</a>
+        ${b.status === "ny" ? `<button class="knapp fara" type="button" data-a="avbryt" data-id="${esc(b.id)}">Avbryt beställningen</button>` : ""}</p>
+    </div>`;
 }
 
 async function vyMina() {
-  if (!session) { view.innerHTML = `<section class="block"><div class="block-head"><h2>Mina beställningar</h2></div>${loginHtml("Logga in för att se dina beställningar")}</section>`; return; }
+  if (!session) { view.innerHTML = `<div class="smal">${loginHtml("Logga in för att se dina beställningar")}</div>`; return; }
   await laddaMina();
-  const lista = mina;
-  if (!lista.length) { view.innerHTML = `<section class="block"><div class="form"><p>Du har inga beställningar än.</p><p><a class="btn primary" href="#/">Till sortimentet</a></p></div></section>`; return; }
-  view.innerHTML = `<section class="block"><div class="block-head"><h2>Mina beställningar</h2></div><div class="scroll"><table class="grid">
-    <thead><tr><th>Order</th><th class="hide-sm">Lagd</th><th>Barn</th><th class="hide-sm">Varor</th><th class="num">Summa</th><th>Status</th></tr></thead><tbody>
-    ${lista.map(b => `<tr class="klick" data-order="${esc(b.ordernummer)}"><td><a href="#/order/${esc(b.ordernummer)}"><b>${esc(b.ordernummer)}</b></a></td>
-      <td class="hide-sm">${datum(b.skapad)}</td><td>${esc(b.barn)}</td><td class="hide-sm varor">${esc(varuText(katalog, b.bestallning_rad))}</td>
-      <td class="num">${kr(b.summa_ore)}</td><td>${statusPill(b.status)}</td></tr>`).join("")}
-    </tbody></table></div></section>`;
+  if (!mina.length) { view.innerHTML = `<h1 class="sidrubrik">Mina beställningar</h1><div class="tomt"><p>Du har inga beställningar än.</p><p><a class="knapp primar" href="#/">Till sortimentet</a></p></div>`; return; }
+  view.innerHTML = `<h1 class="sidrubrik">Mina beställningar</h1>
+    <table class="tabell ordrar"><thead><tr><th>Order</th><th>Lagd</th><th>Barn</th><th>Varor</th><th class="num">Summa</th><th>Status</th><th></th></tr></thead><tbody>
+    ${mina.map(b => `<tr class="klick" data-order="${esc(b.ordernummer)}">
+      <td class="o-nr"><a href="#/order/${esc(b.ordernummer)}"><b>${esc(b.ordernummer)}</b></a></td>
+      <td class="o-dat">${datum(b.skapad)}</td><td class="o-barn">${esc(b.barn)}</td>
+      <td class="o-varor">${esc(varuText(katalog, b.bestallning_rad))}</td>
+      <td class="num o-sum">${kr(b.summa_ore)}</td><td class="o-st">${statusPill(b.status)}</td>
+      <td class="o-knapp">${b.status === "ny" ? `<a class="knapp primar liten" href="#/order/${esc(b.ordernummer)}">Betala</a>` : ""}</td></tr>`).join("")}
+    </tbody></table>`;
 }
 
 function vyKonto() {
-  if (!session) { view.innerHTML = `<section class="block"><div class="block-head"><h2>Logga in</h2></div>${loginHtml()}</section>`; return; }
-  view.innerHTML = `<section class="block"><div class="block-head"><h2>Konto</h2><span class="hint">${esc(session.epost)}</span></div>
-    ${profilHtml(profil ? "" : "Fyll i ditt namn innan du beställer.")}</section>
-    <p><button class="btn" type="button" data-a="loggaut">Logga ut</button></p>`;
+  if (!session) { view.innerHTML = `<div class="smal">${loginHtml("Logga in")}</div>`; return; }
+  view.innerHTML = `<div class="smal">
+    <div class="box">${profilHtml(profil ? "Konto" : "Välkommen! Vem är du?", profil ? "Spara" : "Spara och fortsätt")}</div>
+    <div class="box konto-fot"><p><span class="hint">Inloggad som</span><br><b>${esc(session.epost)}</b></p>
+      <button class="knapp" type="button" data-a="loggaut">Logga ut</button></div></div>`;
+}
+
+// ---------------------------------------------------------------------------
+// Bildvisning: stor bild, bläddra med pilar, tangenter eller svep
+// ---------------------------------------------------------------------------
+function visaBild(knapp) {
+  const behallare = knapp.closest("[data-galleri]");
+  const alla = behallare ? [...behallare.querySelectorAll('[data-a="visabild"]')] : [knapp];
+  const bilder = [];
+  for (const k of alla) if (!bilder.some(b => b.src === k.dataset.src)) bilder.push({ src: k.dataset.src, alt: k.dataset.alt });
+  let i = Math.max(0, bilder.findIndex(b => b.src === knapp.dataset.src));
+  const d = document.createElement("div");
+  d.className = "bildvisning";
+  d.setAttribute("role", "dialog");
+  d.setAttribute("aria-modal", "true");
+  d.innerHTML = `<figure><img alt=""><figcaption></figcaption></figure>
+    ${bilder.length > 1 ? '<button type="button" class="bv-pil v" data-bv="-1" aria-label="Föregående bild">‹</button><button type="button" class="bv-pil h" data-bv="1" aria-label="Nästa bild">›</button>' : ""}
+    <button type="button" class="knapp bv-stang" data-bv="stang">Stäng</button>`;
+  const img = d.querySelector("img"), cap = d.querySelector("figcaption");
+  const visa = () => {
+    img.src = bilder[i].src; img.alt = bilder[i].alt;
+    cap.textContent = bilder[i].alt + (bilder.length > 1 ? `  ·  ${i + 1} av ${bilder.length}` : "");
+    d.setAttribute("aria-label", bilder[i].alt);
+  };
+  const steg = s => { i = (i + s + bilder.length) % bilder.length; visa(); };
+  const stang = () => { d.remove(); document.removeEventListener("keydown", tangent); document.body.classList.remove("las"); knapp.focus?.(); };
+  const tangent = e => { if (e.key === "Escape") stang(); else if (e.key === "ArrowLeft") steg(-1); else if (e.key === "ArrowRight") steg(1); };
+  d.addEventListener("click", e => {
+    const b = e.target.closest("[data-bv]");
+    if (b) { if (b.dataset.bv === "stang") stang(); else steg(Number(b.dataset.bv)); return; }
+    if (e.target === d || e.target.tagName === "FIGURE") stang();
+  });
+  let x0 = null;
+  d.addEventListener("touchstart", e => { x0 = e.touches[0].clientX; }, { passive: true });
+  d.addEventListener("touchend", e => { if (x0 == null) return; const dx = e.changedTouches[0].clientX - x0; if (Math.abs(dx) > 50 && bilder.length > 1) steg(dx < 0 ? 1 : -1); x0 = null; });
+  document.addEventListener("keydown", tangent);
+  visa();
+  document.body.append(d);
+  document.body.classList.add("las");
+  d.querySelector(".bv-stang").focus();
 }
 
 // ---------------------------------------------------------------------------
 // Rendering och händelser
 // ---------------------------------------------------------------------------
+const tolka = () => location.hash.replace(/^#\/?/, "").split("/");
+
 async function render() {
-  const [route, arg] = location.hash.replace(/^#\/?/, "").split("/");
-  const aktiv = route === "order" ? "mina" : route || "";
+  const [route, arg] = tolka();
+  const aktiv = route === "order" ? "mina" : route === "vara" ? "" : route || "";
+  document.body.dataset.vy = route || "start";
   try {
     if (route === "kassa") vyKassa();
+    else if (route === "vara") vyVara(decodeURIComponent(arg || ""));
     else if (route === "order") await vyOrder(decodeURIComponent(arg || ""));
     else if (route === "mina") await vyMina();
     else if (route === "konto") vyKonto();
-    else vySortiment();
+    else vyStart();
   } catch (e) {
-    view.innerHTML = `<p class="msg bad">${esc(e.message)}</p>`;
+    view.innerHTML = `<p class="fel">${esc(e.message)}</p>`;
   }
   ritaMeny(aktiv);
-  ritaKorgrad();
+  ritaKorg(route === "vara" ? "vara" : route || "");
+  document.getElementById("fot").innerHTML = `<span>Julsaker från ${esc(CONFIG.klass)}. Överskottet går till klassresan.</span>${admin ? '<a href="admin.html">Admin</a>' : ""}`;
 }
 
 async function uppdateraKatalog() { katalog = await api.katalog(); stadaKorg(); }
 
-view.addEventListener("click", async e => {
+document.addEventListener("click", async e => {
   const el = e.target.closest("[data-a], tr[data-order]");
-  if (!el) return;
+  if (!el || !(view.contains(el) || cartbar.contains(el))) return;
   if (el.dataset.order && !e.target.closest("a")) { location.hash = "#/order/" + el.dataset.order; return; }
   const a = el.dataset.a, id = el.dataset.id;
-  if (a === "visabild") { visaBild(el.dataset.src, el.dataset.alt); return; }
-  if (a === "flik") { mobilFlik = id; render(); return; }
-  if (a === "gatill") { gaTill(id); return; }
+  if (a === "visabild") { visaBild(el); return; }
+  if (a === "vy") { vyLage = id; try { localStorage.setItem(VY, id); } catch (err) { /* inget */ } render(); return; }
   if (a === "inc") andraAntal(id, (korg[id] || 0) + 1);
   else if (a === "dec") andraAntal(id, (korg[id] || 0) - 1);
+  else if (a === "bort") andraAntal(id, 0);
   else if (a === "bytepost") { login.skickad = false; login.fel = ""; render(); }
   else if (a === "nykod") { await skickaKod(); }
   else if (a === "merbarn") {
-    const d = document.createElement("div");
-    d.className = "row-in";
-    d.innerHTML = '<input type="text" data-barn placeholder="Förnamn Efternamn" aria-label="Barnets namn">';
-    document.getElementById("barnrader").append(d);
-    d.querySelector("input").focus();
+    const i = document.createElement("input");
+    Object.assign(i, { type: "text", placeholder: "Förnamn Efternamn" });
+    i.dataset.barn = "";
+    i.setAttribute("aria-label", "Barnets namn");
+    document.getElementById("barnrader").append(i);
+    i.focus();
   } else if (a === "loggaut") { await api.loggaUt(); await laddaSession(); login.skickad = false; location.hash = "#/"; render(); }
   else if (a === "avbryt") {
-    if (!bekraftat(el, "Klicka igen för att avbryta")) return;
+    if (!bekraftat(el, "Tryck igen för att avbryta")) return;
     try { await api.avbryt(id); await Promise.all([uppdateraKatalog(), laddaMina()]); toast("Beställningen är avbruten."); render(); }
     catch (err) { toast(err.message, true); }
   }
@@ -497,6 +693,11 @@ view.addEventListener("change", e => {
   if (t.dataset.antal) andraAntal(t.dataset.antal, parseInt(t.value, 10));
   if (t.name === "barn") { valtBarn = t.value; if (t.value === "") document.getElementById("annat-barn")?.focus(); }
 });
+view.addEventListener("keydown", e => {
+  // Enter i ett antalsfält sparar, som i ett kalkylark.
+  if (e.key === "Enter" && e.target.dataset?.antal) { e.preventDefault(); e.target.blur(); }
+});
+view.addEventListener("focusin", e => { if (e.target.dataset?.antal) e.target.select(); });
 view.addEventListener("input", e => {
   if (e.target.id === "annat-barn") {
     annatBarn = e.target.value;
@@ -504,34 +705,14 @@ view.addEventListener("input", e => {
     if (r && !r.checked) { r.checked = true; valtBarn = ""; }
   }
 });
-
-// Från ett kort på startsidan ner till rätt ställe i beställningen.
-function gaTill(id) {
-  const a = artikel(id);
-  let mal = document.getElementById("bestall");
-  if (a && a.matris) {
-    if (mobil.matches) { mobilFlik = id; render(); }
-    mal = document.getElementById("matris");
-    const kol = document.querySelectorAll(`#matris [data-kol="${CSS.escape(id)}"]`);
-    kol.forEach(el => { el.classList.remove("markerad"); void el.offsetWidth; el.classList.add("markerad"); });
-  } else if (a) mal = document.getElementById("art-" + id) || mal;
-  mal = document.getElementById(mal.id);
-  if (mal) mal.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
-}
-
-function visaBild(src, alt) {
-  const d = document.createElement("div");
-  d.className = "bildvisning";
-  d.setAttribute("role", "dialog");
-  d.setAttribute("aria-label", alt);
-  d.innerHTML = `<figure><img src="${esc(src)}" alt="${esc(alt)}"><figcaption>${esc(alt)}</figcaption></figure><button type="button" class="btn">Stäng</button>`;
-  const stang = () => { d.remove(); document.removeEventListener("keydown", tangent); };
-  const tangent = e => { if (e.key === "Escape") stang(); };
-  d.addEventListener("click", stang);
-  document.addEventListener("keydown", tangent);
-  document.body.append(d);
-  d.querySelector("button").focus();
-}
+// Datorn: huvudbilden visar motivet man pekar på i tabellen.
+view.addEventListener("mouseover", e => {
+  const tr = e.target.closest("#motivtabell tr[data-bild]");
+  const hb = document.getElementById("huvudbild");
+  if (!tr || !hb || !matchMedia("(hover: hover)").matches || hb.dataset.src === tr.dataset.bild) return;
+  hb.dataset.src = tr.dataset.bild; hb.dataset.alt = tr.dataset.alt;
+  const img = hb.querySelector("img"); img.src = tr.dataset.bild; img.alt = tr.dataset.alt;
+});
 
 async function skickaKod() {
   login.fel = ""; login.upptagen = true;
@@ -541,7 +722,6 @@ async function skickaKod() {
   render();
 }
 
-function aktuellRoute() { return location.hash.replace(/^#\/?/, "").split("/")[0]; }
 function gaVidare() { location.hash = Object.keys(korg).length ? "#/kassa" : "#/"; }
 
 view.addEventListener("submit", async e => {
@@ -549,6 +729,7 @@ view.addEventListener("submit", async e => {
   const f = e.target.dataset.form;
   if (f === "epost") {
     login.epost = document.getElementById("epost").value.trim();
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(login.epost)) { login.fel = "Det ser inte ut som en e-postadress. Kolla stavningen."; render(); return; }
     await skickaKod();
   } else if (f === "kod") {
     const kod = document.getElementById("kod").value.replace(/\s/g, "");
@@ -557,8 +738,8 @@ view.addEventListener("submit", async e => {
       await api.verifieraKod(login.epost, kod);
       login.skickad = false;
       await laddaSession();
-      // Inloggning via menyn: den som redan har en profil vill till varorna, inte till kontosidan.
-      if (aktuellRoute() === "konto" && profil) gaVidare();
+      // Inloggad via menyn: till varorna (eller kassan), inte till kontosidan.
+      if (tolka()[0] === "konto" && profil) gaVidare();
     } catch (err) { login.fel = err.message; }
     login.upptagen = false;
     render();
@@ -568,10 +749,8 @@ view.addEventListener("submit", async e => {
     try {
       const forsta = !profil;
       profil = await api.sparaProfil(namn, barn); toast("Sparat."); valtBarn = null;
-      // Första gången man fyller i namnet: vidare till varorna eller kassan.
-      if (forsta && aktuellRoute() === "konto") gaVidare(); else render();
-    }
-    catch (err) { toast(err.message, true); }
+      if (forsta && tolka()[0] === "konto") gaVidare(); else render();
+    } catch (err) { toast(err.message, true); }
   } else if (f === "bestall") {
     const barn = (valtBarn || annatBarn).trim();
     bestallFel = "";
@@ -580,7 +759,7 @@ view.addEventListener("submit", async e => {
     try {
       const rader = Object.entries(korg).map(([variant_id, antal]) => ({ variant_id, antal }));
       const b = await api.bestall(barn, rader);
-      korg = {}; sparaKorg(); annatBarn = ""; valtBarn = null;
+      korg = {}; sparaKorg(); annatBarn = ""; valtBarn = null; nyssLagd = b.ordernummer;
       profil = await api.profil();
       await Promise.all([uppdateraKatalog(), laddaMina()]);
       location.hash = "#/order/" + b.ordernummer;
@@ -595,16 +774,18 @@ view.addEventListener("submit", async e => {
 
 async function start() {
   api = await skapaApi();
+  document.getElementById("logo-klass").textContent = "från " + CONFIG.klass;
+  document.title = "Julsaker från " + CONFIG.klass;
   if (DEMO) {
     const d = document.getElementById("demo");
     d.hidden = false;
-    d.innerHTML = `<div class="wrap">Demoläge: inget skickas eller sparas på riktigt. Inloggningskoden är <b>${DEMOKOD}</b>. Antalen och bilderna är tillfälliga.</div>`;
+    d.innerHTML = `<div class="wrap">Demoläge: inget skickas eller sparas på riktigt. Inloggningskoden är <b>${DEMOKOD}</b>.</div>`;
   }
   await Promise.all([uppdateraKatalog(), laddaSession()]);
+  forraAntal = antalIKorg();
   api.onAuth(async () => { await laddaSession(); render(); });
   window.addEventListener("hashchange", () => { bestallFel = ""; render(); window.scrollTo(0, 0); });
-  mobil.addEventListener("change", () => render());
   render();
 }
 
-start().catch(e => { view.innerHTML = `<p class="msg bad">Sidan kunde inte laddas: ${esc(e.message)}</p>`; });
+start().catch(e => { view.innerHTML = `<p class="fel">Sidan kunde inte laddas: ${esc(e.message)}</p>`; });
