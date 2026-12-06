@@ -42,7 +42,7 @@ export function startKatalog() {
     { id: "kakformar", matris: true, namn: "Kakformar", beskrivning: "3D-printad pepparkaksform i två delar: utstickaren skär ut kakan och stämpeln trycker in motivet.", prisgrupp: "kakformar", sortering: 40, synlig: true, bild: null },
     { id: "etiketter", namn: "Etiketter, 10-pack", beskrivning: "10 paketetiketter med blandade motiv, God Jul-text och snöre.", prisgrupp: "etiketter", sortering: 50, synlig: true, bild: null },
     { id: "julstjarna", namn: "Julstjärna", beskrivning: "Flätad stjärna av jute, med snöre att hänga upp den i.", prisgrupp: "stjarnor", sortering: 60, synlig: true, bild: null },
-    { id: "elefantstjarna", namn: "Stjärnhänge med elefant", beskrivning: "Röd pappersstjärna med vit elefant och rött band, i cellofanpåse.", prisgrupp: "elefant", sortering: 65, synlig: true, bild: null },
+    { id: "elefantstjarna", namn: "Stjärnhänge med elefant", beskrivning: "Röd stjärna i lera med vit elefant och rött band, i cellofanpåse.", prisgrupp: "elefant", sortering: 65, synlig: true, bild: null },
     { id: "band", namn: "Luciaband / hårband", beskrivning: "Rött sidenband att ha som luciaband eller i håret.", prisgrupp: "band", sortering: 70, synlig: true, bild: null },
   ];
   // Foton per motiv. Samma lista finns i schema.sql.

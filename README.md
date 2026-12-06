@@ -1,6 +1,6 @@
 # Julsaker från 6C
 
-En beställningssida för det som blev kvar efter 6C:s julmarknad. Föräldrar loggar in med en kod från e-posten, beställer, betalar med Swish och får varorna med sitt barn till skolan. Joel prickar av betalningarna och packar per barn på adminsidan.
+En beställningssida för 6C:s julsaker med Vasastansmotiv. Föräldrar loggar in med en kod från e-posten, beställer, betalar med Swish och får varorna med sitt barn till skolan. Joel prickar av betalningarna och packar per barn på adminsidan.
 
 - `web/index.html` – sidan för föräldrarna
 - `web/admin.html` – adminsidan: ordrar, packlista, lager och priser, avstämning av barnnamn

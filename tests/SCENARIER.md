@@ -132,19 +132,19 @@ Förväntat
 - Det avstämda barnet får en bock i orderlistan.
 - Att avbryta kräver två klick.
 
-### S08 · Mobilen: flikar, bilder och Swish-knapp
+### S08 · Mobilen: sorter, kort, bilder och Swish-knapp
 - **Enheter:** mobil
 - **Körs:** automatiskt
 
 Steg
-1. Byter mellan flikarna i beställningsdelen.
-2. Trycker på ett kort på startsidan.
+1. Väljer ett motiv på en vara som har flera sorter, till exempel mörka hängen.
+2. Går tillbaka till sortimentet och trycker på ett annat kort.
 3. Öppnar en produktbild.
 4. Beställer och tittar på betalningen.
 
 Förväntat
-- Varje flik visar hur många som valts.
-- Kortet tar en till rätt flik.
+- Sorten och kortet visar hur många som valts.
+- Kortet leder till rätt vara.
 - Bilden visas stort och går att stänga.
 - Sidan går aldrig att skrolla i sidled.
 - **Öppna Swish** är en länk till Swish med beloppet och meddelandet.

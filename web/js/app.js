@@ -171,7 +171,7 @@ function intro() {
   return `<section class="intro${session && mina.length ? " kort" : ""}">
     <div class="intro-text"><p class="overrad">Klass ${esc(CONFIG.klass)} säljer</p>
       <h1>Julsaker med Vasastansmotiv</h1>
-      <p>${esc(text)} Det här blev kvar efter julmarknaden. Överskottet går till klassresan.</p></div>
+      <p>${esc(text)} Överskottet går till klassresan.</p></div>
     <ol class="sa-funkar">
       <li><span><b>Välj</b> <span>varor och motiv</span></span></li>
       <li><span><b>Beställ</b> <span>och betala med Swish</span></span></li>

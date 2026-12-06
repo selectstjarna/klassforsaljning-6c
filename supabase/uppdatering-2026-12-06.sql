@@ -11,5 +11,5 @@ update artikel set beskrivning = 'Glasunderlägg i björkplywood, utskuret efter
 update artikel set beskrivning = '3D-printad pepparkaksform i två delar: utstickaren skär ut kakan och stämpeln trycker in motivet.' where id = 'kakformar';
 update artikel set beskrivning = '10 paketetiketter med blandade motiv, God Jul-text och snöre.' where id = 'etiketter';
 update artikel set beskrivning = 'Flätad stjärna av jute, med snöre att hänga upp den i.' where id = 'julstjarna';
-update artikel set beskrivning = 'Röd pappersstjärna med vit elefant och rött band, i cellofanpåse.' where id = 'elefantstjarna';
+update artikel set beskrivning = 'Röd stjärna i lera med vit elefant och rött band, i cellofanpåse.' where id = 'elefantstjarna';
 update artikel set beskrivning = 'Rött sidenband att ha som luciaband eller i håret.' where id = 'band';

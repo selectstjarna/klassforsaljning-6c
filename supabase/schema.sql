@@ -416,7 +416,7 @@ insert into artikel (id, namn, beskrivning, prisgrupp, sortering, synlig, matris
   ('kakformar',      'Kakformar',                '3D-printad pepparkaksform i två delar: utstickaren skär ut kakan och stämpeln trycker in motivet.',            'kakformar', 40, true, true),
   ('etiketter',      'Etiketter, 10-pack',       '10 paketetiketter med blandade motiv, God Jul-text och snöre.',        'etiketter', 50, true, false),
   ('julstjarna',     'Julstjärna',               'Flätad stjärna av jute, med snöre att hänga upp den i.', 'stjarnor',  60, true, false),
-  ('elefantstjarna', 'Stjärnhänge med elefant',  'Röd pappersstjärna med vit elefant och rött band, i cellofanpåse.', 'elefant', 65, true, false),
+  ('elefantstjarna', 'Stjärnhänge med elefant',  'Röd stjärna i lera med vit elefant och rött band, i cellofanpåse.', 'elefant', 65, true, false),
   ('band',           'Luciaband / hårband',      'Rött sidenband att ha som luciaband eller i håret.',    'band',      70, true, false)
 on conflict (id) do nothing;
 
