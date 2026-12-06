@@ -1,9 +1,10 @@
 // Inställningar för sidan. Lämnas supabaseUrl tom körs sidan i demoläge:
 // allt sparas bara i webbläsaren och inloggningskoden är 123456.
 export const CONFIG = {
-  // Från Supabase: Project Settings → API (eller Connect). Båda är publika och får ligga här.
-  supabaseUrl: "",
-  supabaseAnonKey: "",
+  // Från Supabase: Project Settings → API Keys (eller Connect). Båda är publika och får ligga här.
+  // Tomma värden ger demoläge.
+  supabaseUrl: "https://qetugrmfhfwpbqnekmnj.supabase.co",
+  supabaseAnonKey: "sb_publishable_vVvomFS8esch80BbkI25nw_qNLTUQ-W",
 
   // Swish-numret betalningarna går till, bara siffror: 0701234567
   swishNummer: "",
