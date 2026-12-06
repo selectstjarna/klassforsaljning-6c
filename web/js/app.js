@@ -491,6 +491,9 @@ async function skickaKod() {
   render();
 }
 
+function aktuellRoute() { return location.hash.replace(/^#\/?/, "").split("/")[0]; }
+function gaVidare() { location.hash = Object.keys(korg).length ? "#/kassa" : "#/"; }
+
 view.addEventListener("submit", async e => {
   e.preventDefault();
   const f = e.target.dataset.form;
@@ -504,13 +507,20 @@ view.addEventListener("submit", async e => {
       await api.verifieraKod(login.epost, kod);
       login.skickad = false;
       await laddaSession();
+      // Inloggning via menyn: den som redan har en profil vill till varorna, inte till kontosidan.
+      if (aktuellRoute() === "konto" && profil) gaVidare();
     } catch (err) { login.fel = err.message; }
     login.upptagen = false;
     render();
   } else if (f === "profil") {
     const namn = document.getElementById("namn").value;
     const barn = [...view.querySelectorAll("[data-barn]")].map(i => i.value);
-    try { profil = await api.sparaProfil(namn, barn); toast("Sparat."); valtBarn = null; render(); }
+    try {
+      const forsta = !profil;
+      profil = await api.sparaProfil(namn, barn); toast("Sparat."); valtBarn = null;
+      // Första gången man fyller i namnet: vidare till varorna eller kassan.
+      if (forsta && aktuellRoute() === "konto") gaVidare(); else render();
+    }
     catch (err) { toast(err.message, true); }
   } else if (f === "bestall") {
     const barn = (valtBarn || annatBarn).trim();
