@@ -1,0 +1,128 @@
+// Kör supabase/schema.sql i PGlite (Postgres i Node) med en attrapp av Supabase auth och testar
+// priser, lager och radreglerna. Kör: npm install && npm test
+import { PGlite } from "@electric-sql/pglite";
+import { readFileSync } from "node:fs";
+
+const db = new PGlite();
+const schema = readFileSync(process.argv[2], "utf8");
+let fel = 0;
+const ok = (cond, msg) => { console.log((cond ? "OK   " : "FEL  ") + msg); if (!cond) fel++; };
+
+await db.exec(`
+  create role anon nologin; create role authenticated nologin;
+  create schema auth;
+  create table auth.users (id uuid primary key, email text);
+  create function auth.uid() returns uuid language sql stable as
+    $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
+  create function auth.jwt() returns jsonb language sql stable as
+    $$ select coalesce(nullif(current_setting('request.jwt.claims', true), ''), '{}')::jsonb $$;
+  grant usage on schema auth to anon, authenticated;
+  grant execute on all functions in schema auth to anon, authenticated;
+`);
+await db.exec(schema);
+await db.exec(schema); // ska gå att köra två gånger
+ok(true, "schemat kördes två gånger");
+
+const U = { joel: "00000000-0000-0000-0000-000000000001", anna: "00000000-0000-0000-0000-000000000002", per: "00000000-0000-0000-0000-000000000003" };
+await db.exec(`insert into auth.users values ('${U.joel}','joel@x.se'),('${U.anna}','anna@x.se'),('${U.per}','per@x.se');
+  insert into admin values ('${U.joel}');`);
+
+async function as(who, sql, params = []) {
+  await db.exec("reset role");
+  if (who === "anon") {
+    await db.exec(`select set_config('request.jwt.claim.sub','',false), set_config('request.jwt.claims','',false); set role anon;`);
+  } else {
+    const email = who + "@x.se";
+    await db.exec(`select set_config('request.jwt.claim.sub','${U[who]}',false), set_config('request.jwt.claims','{"email":"${email}"}',false); set role authenticated;`);
+  }
+  try { return { rows: (await db.query(sql, params)).rows }; }
+  catch (e) { return { error: e.message }; }
+  finally { await db.exec("reset role"); }
+}
+const err = r => r.error || "";
+
+// Priser
+const pris = async (g, n) => (await db.query("select gruppris($1,$2) p", [g, n])).rows[0].p;
+ok(await pris("hangen", 1) === 4500, "1 hänge 45 kr");
+ok(await pris("hangen", 3) === 12000, "3 hängen 120 kr");
+ok(await pris("hangen", 4) === 16500, "4 hängen 165 kr");
+ok(await pris("hangen", 6) === 24000, "6 hängen 240 kr");
+ok(await pris("coasters", 6) === 18000, "6 coasters 180 kr");
+ok(await pris("coasters", 7) === null, "7 coasters går inte");
+ok(await pris("etiketter", 12) === 9500, "12 etiketter 95 kr");
+
+// Anonym läser sortiment och lager men inte ordrar
+let r = await as("anon", "select count(*)::int n from variant");
+ok(r.rows?.[0].n === 44 + 2, "anon ser alla varianter (" + (r.rows?.[0].n ?? r.error) + ")");
+r = await as("anon", "select * from lager() where variant_id='ljusa-stadsbiblioteket'");
+ok(r.rows?.[0]?.kvar === 100, "anon ser lagret");
+r = await as("anon", "select * from bestallning");
+ok(!!r.error, "anon kan inte läsa beställningar");
+r = await as("anon", "select lagg_bestallning('Maja', '[]')");
+ok(!!r.error, "anon kan inte beställa");
+
+// Profil och beställning
+r = await as("anna", "select lagg_bestallning('Maja', $1::jsonb)", [JSON.stringify([{ variant_id: "ljusa-stadsbiblioteket", antal: 1 }])]);
+ok(/Konto/.test(err(r)), "kräver profil först: " + err(r));
+r = await as("anna", "select * from spara_profil('Anna Ek', array['Maja Ek', ' '])");
+ok(r.rows?.[0]?.epost === "anna@x.se" && r.rows[0].barn.length === 1, "profil sparad med e-post från inloggningen");
+r = await as("anna", "select * from lagg_bestallning('Maja Ek', $1::jsonb)", [JSON.stringify([
+  { variant_id: "ljusa-stadsbiblioteket", antal: 2 }, { variant_id: "kakformar-norra-tornen", antal: 2 }, { variant_id: "coasters-koppartalten", antal: 6 }])]);
+const o1 = r.rows?.[0];
+ok(o1 && o1.summa_ore === 16500 + 18000 && o1.rabatt_ore === 1500, "pris 4 hängen/former + 6 coasters = 345 kr, rabatt 15 kr (" + (o1 ? o1.summa_ore : r.error) + ")");
+ok(/^[A-HJKMNP-Z2-9]{4}$/.test(o1?.ordernummer || ""), "ordernummer " + o1?.ordernummer);
+r = await as("anna", "select * from lagg_bestallning('Maja Ek', $1::jsonb)", [JSON.stringify([{ variant_id: "coasters-koppartalten", antal: 5 }])]);
+ok(/Coasters går inte/.test(err(r)), "5 coasters nekas: " + err(r));
+r = await as("anna", "select * from lagg_bestallning('Maja Ek', $1::jsonb)", [JSON.stringify([{ variant_id: "ljusa-stadsbiblioteket", antal: 99 }])]);
+ok(/bara 98 kvar/.test(err(r)), "överbeställning nekas: " + err(r));
+r = await as("anna", "select * from lagg_bestallning('Maja Ek', $1::jsonb)", [JSON.stringify([{ variant_id: "stjarnor", antal: 1 }])]);
+ok(/säljs inte/.test(err(r)), "dold artikel nekas: " + err(r));
+r = await as("anna", "select kvar from lager() where variant_id='ljusa-stadsbiblioteket'");
+ok(r.rows?.[0]?.kvar === 98, "lagret minskade");
+
+// Per ser inte Annas order
+await as("per", "select spara_profil('Per', array['Olle'])");
+r = await as("per", "select count(*)::int n from bestallning");
+ok(r.rows?.[0].n === 0, "Per ser inte Annas beställning");
+r = await as("per", "select count(*)::int n from profil");
+ok(r.rows?.[0].n === 1, "Per ser bara sin egen profil");
+r = await as("per", "select avbryt_bestallning($1)", [o1.id]);
+ok(!!r.error, "Per kan inte avbryta Annas beställning");
+r = await as("per", "select satt_status($1,'betald')", [o1.id]);
+ok(/admin/.test(err(r)), "Per kan inte sätta status");
+r = await as("per", "update variant set antal_totalt = 1 returning id");
+ok(r.rows?.length === 0 || !!r.error, "Per kan inte ändra lagret");
+r = await as("per", "insert into admin values ($1)", [U.per]);
+ok(!!r.error, "Per kan inte göra sig till admin");
+
+// Admin
+r = await as("joel", "select count(*)::int n from bestallning");
+ok(r.rows?.[0].n === 1, "Joel ser alla beställningar");
+r = await as("joel", "select b.ordernummer, p.namn, p.epost from bestallning b join profil p using (user_id)");
+ok(r.rows?.[0]?.epost === "anna@x.se", "Joel ser förälderns e-post");
+r = await as("joel", "select status from satt_status($1,'betald')", [o1.id]);
+ok(r.rows?.[0]?.status === "betald", "Joel markerar betald");
+r = await as("anna", "select avbryt_bestallning($1)", [o1.id]);
+ok(/redan betald/.test(err(r)), "Anna kan inte avbryta betald: " + err(r));
+r = await as("joel", "select status from satt_status($1,'avbruten')", [o1.id]);
+r = await as("anon", "select kvar from lager() where variant_id='ljusa-stadsbiblioteket'");
+ok(r.rows?.[0]?.kvar === 100, "avbruten order ger tillbaka lagret");
+r = await as("joel", "update variant set antal_totalt = 1 where id='ljusa-stadsbiblioteket' returning id");
+ok(r.rows?.length === 1, "Joel ändrar lagret");
+r = await as("joel", "select satt_status($1,'ny')", [o1.id]);
+ok(/finns inte kvar/.test(err(r)), "återuppliva nekas när lagret är slut: " + err(r));
+r = await as("joel", "insert into barn_avstamning values ('maja ek','ok','') returning *");
+ok(r.rows?.length === 1, "Joel stämmer av barn");
+r = await as("anna", "select * from barn_avstamning");
+ok((r.rows?.length ?? 0) === 0, "Anna ser inte avstämningen");
+
+// Samtidighet: två beställningar på sista varan
+await db.exec("reset role; update variant set antal_totalt = 2 where id='morka-norra-tornen'");
+const a = await as("anna", "select ordernummer from lagg_bestallning('Maja Ek', $1::jsonb)", [JSON.stringify([{ variant_id: "morka-norra-tornen", antal: 2 }])]);
+const b = await as("per", "select ordernummer from lagg_bestallning('Olle', $1::jsonb)", [JSON.stringify([{ variant_id: "morka-norra-tornen", antal: 1 }])]);
+ok(!a.error && /bara 0 kvar/.test(err(b)), "sista varorna går bara till den första");
+r = await as("per", "select barn from profil");
+ok(JSON.stringify(r.rows?.[0]?.barn) === '["Olle"]', "nytt barnnamn läggs inte till vid misslyckad order");
+
+console.log(fel ? `\n${fel} fel` : "\nAllt gick igenom");
+process.exit(fel ? 1 : 0);

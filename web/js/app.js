@@ -1,0 +1,373 @@
+// Föräldrasidan: sortiment, varukorg, inloggning, beställning, betalning och mina beställningar.
+import { skapaApi, DEMO, DEMOKOD } from "./api.js";
+import { prisaKorg, pristext } from "./pricing.js";
+import { esc, kr, datum, statusPill, bild, varuText, toast } from "./ui.js";
+import { swishLank, swishQrSvg, swishMeddelande, snyggtNummer } from "./swish.js";
+import { CONFIG } from "./config.js";
+
+const view = document.getElementById("view");
+const cartbar = document.getElementById("cartbar");
+const KORG = "klassforsaljning-6c-korg";
+
+let api, katalog, session = null, profil = null;
+let korg = laddaKorg();
+const login = { epost: "", skickad: false, fel: "", upptagen: false };
+let valtBarn = null, annatBarn = "", bestallFel = "", upptagen = false;
+
+function laddaKorg() { try { return JSON.parse(localStorage.getItem(KORG)) || {}; } catch (e) { return {}; } }
+function sparaKorg() { try { localStorage.setItem(KORG, JSON.stringify(korg)); } catch (e) { /* inget */ } }
+
+const variant = id => katalog.varianter.find(v => v.id === id);
+const artikel = id => katalog.artiklar.find(a => a.id === id);
+const saljs = v => v && v.synlig && artikel(v.artikel_id)?.synlig;
+const kvar = id => Math.max(0, katalog.kvar[id] ?? 0);
+const antalIKorg = () => Object.values(korg).reduce((n, x) => n + x, 0);
+const vNamn = v => artikel(v.artikel_id).namn + (v.motiv ? ", " + v.motiv : "");
+const sorterade = lista => lista.slice().sort((a, b) => a.sortering - b.sortering);
+
+// Tar bort sådant ur korgen som inte längre säljs.
+function stadaKorg() {
+  for (const id of Object.keys(korg)) if (!korg[id] || !saljs(variant(id))) delete korg[id];
+  sparaKorg();
+}
+
+// ---------------------------------------------------------------------------
+// Sortiment
+// ---------------------------------------------------------------------------
+function stepper(v) {
+  const n = korg[v.id] || 0, max = kvar(v.id);
+  if (max === 0 && n === 0) return '<span class="hint">Slut</span>';
+  return `<span class="step${n ? " has" : ""}">`
+    + `<button type="button" data-a="dec" data-id="${esc(v.id)}" aria-label="${esc(vNamn(v))}: en mindre"${n ? "" : " disabled"}>−</button>`
+    + `<input type="number" inputmode="numeric" min="0" max="${max}" value="${n}" data-antal="${esc(v.id)}" aria-label="Antal ${esc(vNamn(v))}">`
+    + `<button type="button" data-a="inc" data-id="${esc(v.id)}" aria-label="${esc(vNamn(v))}: en till"${n >= max ? " disabled" : ""}>+</button></span>`;
+}
+
+function vySortiment() {
+  const delar = [`<p class="intro">Det här blev kvar efter julmarknaden. <strong>Beställ, betala med Swish och få varorna med ditt barn till skolan.</strong> Överskottet går till klassresan.</p>`];
+  for (const a of sorterade(katalog.artiklar.filter(x => x.synlig))) {
+    const varianter = sorterade(katalog.varianter.filter(v => v.artikel_id === a.id && v.synlig));
+    if (!varianter.length) continue;
+    const nivaer = katalog.nivaer.filter(n => n.prisgrupp === a.prisgrupp);
+    const syskon = katalog.artiklar.filter(x => x.synlig && x.prisgrupp === a.prisgrupp);
+    const harStyck = nivaer.some(n => n.antal === 1);
+    let note = esc(a.beskrivning);
+    if (syskon.length > 1) note += ` Priset räknas på alla ${syskon.map(x => x.namn.toLowerCase()).join(", ").replace(/, ([^,]*)$/, " och $1")} tillsammans, så du kan blanda fritt.`;
+    else if (!harStyck && nivaer.length) note += ` Säljs ${Math.min(...nivaer.map(n => n.antal))} st åt gången, blanda motiven som du vill.`;
+    const medMotiv = varianter.some(v => v.motiv);
+    const rader = varianter.map(v => `<tr class="${kvar(v.id) || korg[v.id] ? "" : "slut"}">
+        <td class="img"><img src="${esc(bild(a, v))}" alt="" width="38" height="38" loading="lazy"></td>
+        <td>${esc(v.motiv || a.namn)}</td>
+        <td class="num">${kvar(v.id)}</td>
+        <td class="num">${stepper(v)}</td></tr>`).join("");
+    delar.push(`<section class="block" id="art-${esc(a.id)}">
+      <div class="block-head"><h2>${esc(a.namn)}</h2><span class="pris">${esc(pristext(nivaer))}</span><p class="note">${note}</p></div>
+      <table class="grid"><thead><tr><th class="img"></th><th>${medMotiv ? "Motiv" : "Vara"}</th><th class="num">Kvar</th><th class="num">Antal</th></tr></thead>
+      <tbody>${rader}</tbody></table></section>`);
+  }
+  view.innerHTML = delar.join("");
+}
+
+function ritaKorgrad() {
+  const n = antalIKorg();
+  const route = location.hash.replace(/^#\/?/, "").split("/")[0];
+  if (!n || route !== "") { cartbar.innerHTML = ""; return; }
+  const p = prisaKorg(katalog, korg);
+  const rad2 = p.grupper.map(g => g.fel ? `<span class="err">${esc(g.fel)}</span>` : g.tips ? `<span class="tips">${esc(g.namn)}: ${esc(g.tips)}</span>` : "").filter(Boolean).join("");
+  cartbar.innerHTML = `<div class="cartbar"><div class="wrap">
+    <div class="sum"><span>${n} st i varukorgen${p.rabatt ? ` · rabatt ${kr(p.rabatt)}` : ""}</span><b>${kr(p.summa)}</b>${rad2}</div>
+    <a class="btn primary" href="#/kassa">Till beställning</a></div></div>`;
+}
+
+function andraAntal(id, n) {
+  const v = variant(id);
+  if (!v) return;
+  n = Math.max(0, Math.min(Number.isFinite(n) ? Math.floor(n) : 0, kvar(id)));
+  if (n) korg[id] = n; else delete korg[id];
+  sparaKorg();
+  render();
+}
+
+// ---------------------------------------------------------------------------
+// Inloggning och profil
+// ---------------------------------------------------------------------------
+function loginHtml(rubrik) {
+  if (!login.skickad) {
+    return `<form class="form" data-form="epost">
+      ${rubrik ? `<p><strong>${esc(rubrik)}</strong></p>` : ""}
+      <p class="hint">Vi skickar en kod till din e-post. Du behöver inget lösenord.</p>
+      <div class="field"><label for="epost">E-postadress</label>
+        <input id="epost" type="email" autocomplete="email" inputmode="email" required value="${esc(login.epost)}"></div>
+      ${login.fel ? `<p class="err">${esc(login.fel)}</p>` : ""}
+      <div><button class="btn primary" type="submit"${login.upptagen ? " disabled" : ""}>Skicka kod</button></div></form>`;
+  }
+  return `<form class="form" data-form="kod">
+    <p>Vi har skickat en kod till <strong>${esc(login.epost)}</strong>. Hittar du den inte? Titta i skräpposten.</p>
+    ${DEMO ? `<p class="msg warn">Demoläge: koden är ${DEMOKOD}.</p>` : ""}
+    <div class="field"><label for="kod">Kod</label>
+      <input id="kod" class="kod" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="10" required></div>
+    ${login.fel ? `<p class="err">${esc(login.fel)}</p>` : ""}
+    <div class="btns"><button class="btn primary" type="submit"${login.upptagen ? " disabled" : ""}>Logga in</button>
+      <button class="btn" type="button" data-a="nykod">Skicka ny kod</button>
+      <button class="btn" type="button" data-a="bytepost">Byt e-post</button></div></form>`;
+}
+
+function profilHtml(rubrik) {
+  const barn = (profil?.barn || []).concat([""]);
+  return `<form class="form" data-form="profil">
+    ${rubrik ? `<p><strong>${esc(rubrik)}</strong></p>` : ""}
+    <div class="field"><label for="namn">Ditt namn</label>
+      <input id="namn" type="text" autocomplete="name" required value="${esc(profil?.namn || "")}"></div>
+    <div class="field"><span class="label">Förälder till</span>
+      <p class="hint">Barnets för- och efternamn. Har du flera barn i klassen, eller handlar du som släkting, skriv alla du kan skicka med.</p>
+      <div class="rows" id="barnrader">${barn.map(b => `<div class="row-in"><input type="text" data-barn value="${esc(b)}" placeholder="Förnamn Efternamn" aria-label="Barnets namn"></div>`).join("")}</div>
+      <div><button class="btn small" type="button" data-a="merbarn">+ Ett barn till</button></div></div>
+    <div><button class="btn primary" type="submit">Spara</button></div></form>`;
+}
+
+async function laddaSession() {
+  session = await api.session();
+  profil = session ? await api.profil() : null;
+  document.getElementById("nav-konto").textContent = session ? "Konto" : "Logga in";
+}
+
+// ---------------------------------------------------------------------------
+// Kassan
+// ---------------------------------------------------------------------------
+function korgTabell(redigerbar) {
+  const p = prisaKorg(katalog, korg);
+  const perGrupp = {};
+  for (const id of Object.keys(korg)) {
+    const v = variant(id);
+    (perGrupp[artikel(v.artikel_id).prisgrupp] ||= []).push(v);
+  }
+  let rader = "";
+  for (const g of p.grupper) {
+    const vs = perGrupp[g.id].sort((a, b) => artikel(a.artikel_id).sortering - artikel(b.artikel_id).sortering || a.sortering - b.sortering);
+    rader += vs.map(v => {
+      const over = korg[v.id] > kvar(v.id);
+      return `<tr><td class="img"><img src="${esc(bild(artikel(v.artikel_id), v))}" alt="" width="38" height="38"></td>
+        <td>${esc(artikel(v.artikel_id).namn)}${v.motiv ? `<br><span class="hint">${esc(v.motiv)}</span>` : ""}${over ? `<br><span class="err">Bara ${kvar(v.id)} kvar</span>` : ""}</td>
+        <td class="num">${redigerbar ? stepper(v) : korg[v.id]}</td></tr>`;
+    }).join("");
+    const pris = g.pris == null ? "–" : g.brutto > g.pris ? `<s class="hint">${kr(g.brutto)}</s> ${kr(g.pris)}` : kr(g.pris);
+    rader += `<tr class="sub"><td></td><td>${esc(g.namn)}, ${g.antal} st${g.fel ? `<br><span class="err">${esc(g.fel)}</span>` : g.tips ? `<br><span class="tips">${esc(g.tips)}</span>` : ""}</td><td class="num">${pris}</td></tr>`;
+  }
+  rader += `<tr class="sum"><td></td><td>Att betala${p.rabatt ? ` <span class="hint">(rabatt ${kr(p.rabatt)})</span>` : ""}</td><td class="num">${kr(p.summa)}</td></tr>`;
+  return { html: `<table class="grid"><thead><tr><th class="img"></th><th>Vara</th><th class="num">Antal</th></tr></thead><tbody>${rader}</tbody></table>`, pris: p };
+}
+
+function vyKassa() {
+  stadaKorg();
+  if (!antalIKorg()) {
+    view.innerHTML = `<div class="block"><div class="form"><p>Varukorgen är tom.</p><p><a class="btn primary" href="#/">Till sortimentet</a></p></div></div>`;
+    return;
+  }
+  const t = korgTabell(true);
+  const forMycket = Object.keys(korg).some(id => korg[id] > kvar(id));
+  let steg;
+  if (!session) steg = loginHtml("Logga in för att beställa");
+  else if (!profil) steg = profilHtml("Vem är du?");
+  else {
+    const barn = profil.barn || [];
+    if (valtBarn == null) valtBarn = barn[0] ?? "";
+    const annat = !barn.includes(valtBarn);
+    steg = `<form class="form" data-form="bestall">
+      <p>Beställer som <strong>${esc(profil.namn)}</strong> (${esc(session.epost)}). <a href="#/konto">Ändra</a></p>
+      <fieldset class="field" style="border:0;padding:0;margin:0"><legend class="label">Vilket barn ska varorna skickas med?</legend>
+        ${barn.map(b => `<label class="radio"><input type="radio" name="barn" value="${esc(b)}"${valtBarn === b ? " checked" : ""}> ${esc(b)}</label>`).join("")}
+        <label class="radio"><input type="radio" name="barn" value=""${annat ? " checked" : ""}> ${barn.length ? "Ett annat barn:" : "Barnets namn:"}</label>
+        <input type="text" id="annat-barn" placeholder="Förnamn Efternamn" value="${esc(annatBarn)}" aria-label="Barnets namn" style="max-width:420px;min-height:40px;padding:6px 10px;border:1px solid var(--line);border-radius:5px">
+      </fieldset>
+      ${bestallFel ? `<p class="err">${esc(bestallFel)}</p>` : ""}
+      <div><button class="btn primary" type="submit"${!t.pris.ok || forMycket || upptagen ? " disabled" : ""}>Lägg beställning, ${kr(t.pris.summa)}</button></div>
+      <p class="hint">Efter beställningen får du ett ordernummer och en Swish-kod att betala med.</p></form>`;
+  }
+  view.innerHTML = `<section class="block"><div class="block-head"><h2>Varukorg</h2></div>${t.html}</section>
+    <section class="block"><div class="block-head"><h2>Beställ</h2></div>${steg}</section>`;
+}
+
+// ---------------------------------------------------------------------------
+// En beställning och betalningen
+// ---------------------------------------------------------------------------
+async function vyOrder(nr) {
+  if (!session) { view.innerHTML = `<section class="block"><div class="block-head"><h2>Order ${esc(nr)}</h2></div>${loginHtml("Logga in för att se beställningen")}</section>`; return; }
+  const b = await api.bestallning(nr);
+  if (!b) { view.innerHTML = `<p class="msg bad">Hittar ingen beställning ${esc(nr)} på ditt konto.</p><p><a href="#/mina">Mina beställningar</a></p>`; return; }
+  const rader = b.bestallning_rad.map(r => {
+    const v = variant(r.variant_id), a = v && artikel(v.artikel_id);
+    return `<tr><td class="img">${a ? `<img src="${esc(bild(a, v))}" alt="" width="38" height="38">` : ""}</td>
+      <td>${a ? esc(a.namn) : "Okänd vara"}${v?.motiv ? `<br><span class="hint">${esc(v.motiv)}</span>` : ""}</td><td class="num">${r.antal}</td></tr>`;
+  }).join("");
+  const status = {
+    ny: `Väntar på betalning. När betalningen är avprickad skickas varorna med <strong>${esc(b.barn)}</strong>.`,
+    betald: `Betald ${datum(b.betald)}. Varorna packas och skickas med <strong>${esc(b.barn)}</strong>.`,
+    skickad: `Skickad med <strong>${esc(b.barn)}</strong> ${datum(b.skickad)}.`,
+    avbruten: `Beställningen är avbruten.`,
+  }[b.status];
+  let betala = "";
+  if (b.status === "ny") {
+    const lank = swishLank(b.ordernummer, b.summa_ore);
+    betala = `<section class="block"><div class="block-head"><h2>Betala med Swish</h2></div>
+      ${!CONFIG.swishNummer ? `<p class="msg warn" style="margin:10px">Swish-numret är inte inställt än. Koden nedan är bara ett exempel.</p>` : ""}
+      <div class="pay"><div class="qr">${swishQrSvg(b.ordernummer, b.summa_ore)}</div>
+      <div><p class="belopp">${kr(b.summa_ore)}</p>
+        <dl><dt>Swish till</dt><dd>${esc(snyggtNummer(CONFIG.swishNummer) || "–")}${CONFIG.swishNamn ? `, ${esc(CONFIG.swishNamn)}` : ""}</dd>
+          <dt>Meddelande</dt><dd>${esc(swishMeddelande(b.ordernummer))}</dd></dl>
+        <p style="margin-top:10px"><a class="btn primary" href="${esc(lank)}">Öppna Swish</a></p>
+        <ol><li>På mobilen: tryck <b>Öppna Swish</b>. På datorn: skanna koden med Swish-appen.</li>
+          <li>Belopp och meddelande är redan ifyllda. Godkänn med BankID.</li>
+          <li>Swishar du på annat sätt: skriv <b>${esc(b.ordernummer)}</b> i meddelandet.</li></ol></div></div></section>`;
+  }
+  view.innerHTML = `<section class="block"><div class="block-head"><h2>Order ${esc(b.ordernummer)}</h2>${statusPill(b.status)}<p class="note">Lagd ${datum(b.skapad)}</p></div>
+    <div class="form" style="padding-bottom:4px"><p>${status}</p></div>
+    <table class="grid"><thead><tr><th class="img"></th><th>Vara</th><th class="num">Antal</th></tr></thead><tbody>${rader}
+    ${b.rabatt_ore ? `<tr class="sub"><td></td><td>Rabatt</td><td class="num">−${kr(b.rabatt_ore)}</td></tr>` : ""}
+    <tr class="sum"><td></td><td>Summa</td><td class="num">${kr(b.summa_ore)}</td></tr></tbody></table></section>
+    ${betala}
+    <p class="btns"><a class="btn" href="#/mina">Mina beställningar</a>${b.status === "ny" ? `<button class="btn danger" type="button" data-a="avbryt" data-id="${esc(b.id)}">Avbryt beställningen</button>` : ""}</p>`;
+}
+
+async function vyMina() {
+  if (!session) { view.innerHTML = `<section class="block"><div class="block-head"><h2>Mina beställningar</h2></div>${loginHtml("Logga in för att se dina beställningar")}</section>`; return; }
+  const lista = await api.minaBestallningar();
+  if (!lista.length) { view.innerHTML = `<section class="block"><div class="form"><p>Du har inga beställningar än.</p><p><a class="btn primary" href="#/">Till sortimentet</a></p></div></section>`; return; }
+  view.innerHTML = `<section class="block"><div class="block-head"><h2>Mina beställningar</h2></div><div class="scroll"><table class="grid">
+    <thead><tr><th>Order</th><th class="hide-sm">Lagd</th><th>Barn</th><th class="hide-sm">Varor</th><th class="num">Summa</th><th>Status</th></tr></thead><tbody>
+    ${lista.map(b => `<tr class="klick" data-order="${esc(b.ordernummer)}"><td><a href="#/order/${esc(b.ordernummer)}"><b>${esc(b.ordernummer)}</b></a></td>
+      <td class="hide-sm">${datum(b.skapad)}</td><td>${esc(b.barn)}</td><td class="hide-sm varor">${esc(varuText(katalog, b.bestallning_rad))}</td>
+      <td class="num">${kr(b.summa_ore)}</td><td>${statusPill(b.status)}</td></tr>`).join("")}
+    </tbody></table></div></section>`;
+}
+
+function vyKonto() {
+  if (!session) { view.innerHTML = `<section class="block"><div class="block-head"><h2>Logga in</h2></div>${loginHtml()}</section>`; return; }
+  view.innerHTML = `<section class="block"><div class="block-head"><h2>Konto</h2><span class="hint">${esc(session.epost)}</span></div>
+    ${profilHtml(profil ? "" : "Fyll i ditt namn innan du beställer.")}</section>
+    <p><button class="btn" type="button" data-a="loggaut">Logga ut</button></p>`;
+}
+
+// ---------------------------------------------------------------------------
+// Rendering och händelser
+// ---------------------------------------------------------------------------
+async function render() {
+  const [route, arg] = location.hash.replace(/^#\/?/, "").split("/");
+  const aktiv = route === "kassa" ? "" : route === "order" ? "mina" : route || "";
+  document.querySelectorAll("#nav a").forEach(a => {
+    if (a.getAttribute("href").replace(/^#\/?/, "") === aktiv) a.setAttribute("aria-current", "page");
+    else a.removeAttribute("aria-current");
+  });
+  try {
+    if (route === "kassa") vyKassa();
+    else if (route === "order") await vyOrder(decodeURIComponent(arg || ""));
+    else if (route === "mina") await vyMina();
+    else if (route === "konto") vyKonto();
+    else vySortiment();
+  } catch (e) {
+    view.innerHTML = `<p class="msg bad">${esc(e.message)}</p>`;
+  }
+  ritaKorgrad();
+}
+
+async function uppdateraKatalog() { katalog = await api.katalog(); stadaKorg(); }
+
+view.addEventListener("click", async e => {
+  const el = e.target.closest("[data-a], tr[data-order]");
+  if (!el) return;
+  if (el.dataset.order && !e.target.closest("a")) { location.hash = "#/order/" + el.dataset.order; return; }
+  const a = el.dataset.a, id = el.dataset.id;
+  if (a === "inc") andraAntal(id, (korg[id] || 0) + 1);
+  else if (a === "dec") andraAntal(id, (korg[id] || 0) - 1);
+  else if (a === "bytepost") { login.skickad = false; login.fel = ""; render(); }
+  else if (a === "nykod") { await skickaKod(); }
+  else if (a === "merbarn") {
+    const d = document.createElement("div");
+    d.className = "row-in";
+    d.innerHTML = '<input type="text" data-barn placeholder="Förnamn Efternamn" aria-label="Barnets namn">';
+    document.getElementById("barnrader").append(d);
+    d.querySelector("input").focus();
+  } else if (a === "loggaut") { await api.loggaUt(); await laddaSession(); login.skickad = false; location.hash = "#/"; render(); }
+  else if (a === "avbryt") {
+    if (!confirm("Vill du avbryta beställningen? Varorna går tillbaka till lagret.")) return;
+    try { await api.avbryt(id); await uppdateraKatalog(); toast("Beställningen är avbruten."); render(); }
+    catch (err) { toast(err.message, true); }
+  }
+});
+
+view.addEventListener("change", e => {
+  const t = e.target;
+  if (t.dataset.antal) andraAntal(t.dataset.antal, parseInt(t.value, 10));
+  if (t.name === "barn") { valtBarn = t.value; if (t.value === "") document.getElementById("annat-barn")?.focus(); }
+});
+view.addEventListener("input", e => {
+  if (e.target.id === "annat-barn") {
+    annatBarn = e.target.value;
+    const r = view.querySelector('input[name="barn"][value=""]');
+    if (r && !r.checked) { r.checked = true; valtBarn = ""; }
+  }
+});
+
+async function skickaKod() {
+  login.fel = ""; login.upptagen = true;
+  try { await api.skickaKod(login.epost); login.skickad = true; toast("Koden är skickad."); }
+  catch (err) { login.fel = /rate|seconds/i.test(err.message) ? "Vänta en liten stund innan du ber om en ny kod." : err.message; }
+  login.upptagen = false;
+  render();
+}
+
+view.addEventListener("submit", async e => {
+  e.preventDefault();
+  const f = e.target.dataset.form;
+  if (f === "epost") {
+    login.epost = document.getElementById("epost").value.trim();
+    await skickaKod();
+  } else if (f === "kod") {
+    const kod = document.getElementById("kod").value.replace(/\s/g, "");
+    login.fel = ""; login.upptagen = true; render();
+    try {
+      await api.verifieraKod(login.epost, kod);
+      login.skickad = false;
+      await laddaSession();
+    } catch (err) { login.fel = err.message; }
+    login.upptagen = false;
+    render();
+  } else if (f === "profil") {
+    const namn = document.getElementById("namn").value;
+    const barn = [...view.querySelectorAll("[data-barn]")].map(i => i.value);
+    try { profil = await api.sparaProfil(namn, barn); toast("Sparat."); valtBarn = null; render(); }
+    catch (err) { toast(err.message, true); }
+  } else if (f === "bestall") {
+    const barn = (valtBarn || annatBarn).trim();
+    bestallFel = "";
+    if (!barn) { bestallFel = "Skriv vilket barn varorna ska skickas med."; render(); return; }
+    upptagen = true; render();
+    try {
+      const rader = Object.entries(korg).map(([variant_id, antal]) => ({ variant_id, antal }));
+      const b = await api.bestall(barn, rader);
+      korg = {}; sparaKorg(); annatBarn = ""; valtBarn = null;
+      profil = await api.profil();
+      await uppdateraKatalog();
+      location.hash = "#/order/" + b.ordernummer;
+    } catch (err) {
+      bestallFel = err.message;
+      await uppdateraKatalog();
+    }
+    upptagen = false;
+    render();
+  }
+});
+
+async function start() {
+  api = await skapaApi();
+  if (DEMO) {
+    const d = document.getElementById("demo");
+    d.hidden = false;
+    d.innerHTML = `<div class="wrap">Demoläge: inget skickas eller sparas på riktigt. Inloggningskoden är <b>${DEMOKOD}</b>. Antalen och bilderna är tillfälliga.</div>`;
+  }
+  await Promise.all([uppdateraKatalog(), laddaSession()]);
+  api.onAuth(async () => { await laddaSession(); render(); });
+  window.addEventListener("hashchange", () => { bestallFel = ""; render(); window.scrollTo(0, 0); });
+  render();
+}
+
+start().catch(e => { view.innerHTML = `<p class="msg bad">Sidan kunde inte laddas: ${esc(e.message)}</p>`; });

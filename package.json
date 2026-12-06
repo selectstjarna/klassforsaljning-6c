@@ -1,0 +1,12 @@
+{
+  "name": "klassforsaljning-6c",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node tests/schema.test.mjs supabase/schema.sql",
+    "serve": "python3 -m http.server 8765 --directory web"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.6.1"
+  }
+}

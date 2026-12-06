@@ -1,0 +1,52 @@
+// Små hjälpfunktioner som både föräldrasidan och adminsidan använder.
+export { kr } from "./pricing.js";
+
+export const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+const dtf = new Intl.DateTimeFormat("sv-SE", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+export const datum = t => t ? dtf.format(new Date(t)) : "";
+
+export const STATUS = {
+  ny: { text: "Väntar på betalning", klass: "warn" },
+  betald: { text: "Betald", klass: "good" },
+  skickad: { text: "Skickad med barnet", klass: "done" },
+  avbruten: { text: "Avbruten", klass: "off" },
+};
+export const statusPill = st => `<span class="pill ${STATUS[st].klass}">${STATUS[st].text}</span>`;
+
+export const normNamn = s => String(s || "").trim().replace(/\s+/g, " ").toLowerCase();
+
+// Tillfälliga bilder: en färgad ruta per artikel med motivets initialer.
+const FARG = {
+  ljusa: ["#EAD7B0", "#5B4325", "LJUS"], morka: ["#5A3E28", "#F3E6CF", "MÖRK"], kakformar: ["#C8553D", "#FFF4E8", "FORM"],
+  coasters: ["#D8BE8E", "#3B2A16", "COAST"], etiketter: ["#FFFFFF", "#9B1C1C", "ETIKETT"], stjarnor: ["#B31B1B", "#FFFFFF", "STJÄRNA"],
+  band: ["#7A1F3D", "#FFFFFF", "BAND"],
+};
+export function platshallare(artikelId, motiv) {
+  const [bg, fg, etikett] = FARG[artikelId] || ["#DDD", "#333", artikelId.toUpperCase().slice(0, 6)];
+  const init = (motiv || "").replace(/S:t /, "").split(/[\s-]+/).filter(Boolean).slice(0, 2).map(w => w[0]).join("").toUpperCase() || "★";
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="6" fill="${bg}" stroke="#0002"/>`
+    + `<text x="32" y="36" font-family="sans-serif" font-size="22" font-weight="700" fill="${fg}" text-anchor="middle">${esc(init)}</text>`
+    + `<text x="32" y="55" font-family="sans-serif" font-size="9" fill="${fg}" text-anchor="middle" opacity=".85">${esc(etikett)}</text></svg>`;
+  return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+}
+export const bild = (artikel, variant) => (variant && variant.bild) || artikel.bild || platshallare(artikel.id, variant && variant.motiv);
+
+// Kort text för varorna i en beställning: "2 Ljusa hängen Stadsbiblioteket, 6 Coasters Koppartälten"
+export function varuText(katalog, rader) {
+  return rader.map(r => {
+    const v = katalog.varianter.find(x => x.id === r.variant_id);
+    if (!v) return `${r.antal} okänd vara`;
+    const a = katalog.artiklar.find(x => x.id === v.artikel_id);
+    return `${r.antal} ${a.namn}${v.motiv ? " " + v.motiv : ""}`;
+  }).join(", ");
+}
+
+export function toast(msg, fel) {
+  let t = document.getElementById("toast");
+  if (!t) { t = document.createElement("div"); t.id = "toast"; t.setAttribute("role", "status"); document.body.append(t); }
+  t.textContent = msg;
+  t.className = "show" + (fel ? " fel" : "");
+  clearTimeout(t._timer);
+  t._timer = setTimeout(() => { t.className = ""; }, fel ? 6000 : 3000);
+}
