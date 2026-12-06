@@ -32,7 +32,7 @@ export function platshallare(artikelId, motiv) {
 }
 export const bild = (artikel, variant) => (variant && variant.bild) || artikel.bild || platshallare(artikel.id, variant && variant.motiv);
 
-// Kort text för varorna i en beställning: "2 Ljusa hängen Stadsbiblioteket, 6 Coasters Koppartälten"
+// Kort text för varorna i en beställning: "2 Ljusa hängen Stadsbiblioteket, 6 Runda glasunderlägg Koppartälten"
 export function varuText(katalog, rader) {
   return rader.map(r => {
     const v = katalog.varianter.find(x => x.id === r.variant_id);

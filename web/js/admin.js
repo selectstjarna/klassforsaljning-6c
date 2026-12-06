@@ -132,7 +132,7 @@ function vyLager() {
   }).join("");
   return `<p class="msg info">Ändringar sparas direkt när du lämnar fältet. <b>Totalt</b> är hur många som finns totalt, inklusive det som redan är beställt. <b>Kvar</b> är det föräldrarna ser.</p>
     ${artiklar}
-    <section class="block"><div class="block-head"><h2>Priser</h2><p class="note">Skriv antal:pris i kronor, separerat med mellanslag. "1:45 3:120" betyder 45 kr styck eller 3 för 120 kr. Utan "1:" går det bara att köpa i de antal som anges, som coasters "6:180". Ändringar gäller nya beställningar.</p></div>
+    <section class="block"><div class="block-head"><h2>Priser</h2><p class="note">Skriv antal:pris i kronor, separerat med mellanslag. "1:45 3:120" betyder 45 kr styck eller 3 för 120 kr. Utan "1:" går det bara att köpa i de antal som anges, som glasunderlägg "6:180". Ändringar gäller nya beställningar.</p></div>
     <table class="grid"><thead><tr><th>Prisgrupp</th><th>Nivåer</th><th>Visas som</th></tr></thead><tbody>${priser}</tbody></table></section>`;
 }
 

@@ -55,7 +55,7 @@ function blandtext(g, artiklar, nivaer) {
   return "";
 }
 
-// Kort kolumnrubrik: "Ljusa hängen" under "Hängen och kakformar" blir "Ljusa".
+// Kort kolumnrubrik: "Ljusa hängen" under "Hängen" blir "Ljusa".
 function kortNamn(a, g) {
   const ord = g.namn.toLowerCase().split(/\s+/);
   const kvar = a.namn.split(/\s+/).filter(w => !ord.includes(w.toLowerCase())).join(" ");
@@ -85,7 +85,7 @@ function matris(artiklar) {
     return `<tr><td class="img"><img src="${esc(bild(forstaArt, forsta))}" alt="" width="38" height="38" loading="lazy"></td><th scope="row">${esc(m)}</th>${celler}</tr>`;
   }).join("");
   const huvud1 = grupper.map((g, gi) => `<th colspan="${g.artiklar.length}" class="cell ghead${gi > 0 ? " ny-grupp" : ""}">${esc(g.namn)}<span class="gpris">${esc(pristext(katalog.nivaer.filter(n => n.prisgrupp === g.id)))}</span></th>`).join("");
-  const huvud2 = grupper.map((g, gi) => g.artiklar.map((a, ai) => `<th class="cell${gi > 0 && ai === 0 ? " ny-grupp" : ""}" title="${esc(a.namn)}">${esc(kortNamn(a, g))}</th>`).join("")).join("");
+  const huvud2 = grupper.map((g, gi) => g.artiklar.map((a, ai) => `<th class="cell${gi > 0 && ai === 0 ? " ny-grupp" : ""}" title="${esc(a.namn)}">${g.artiklar.length > 1 ? esc(kortNamn(a, g)) : ""}</th>`).join("")).join("");
   return `<section class="block" id="matris">
     <div class="block-head"><h2>Vasastansmotiven</h2><p class="note">${note}</p></div>
     <div class="scroll"><table class="grid matris"><thead><tr><th class="img" rowspan="2"></th><th rowspan="2">Motiv</th>${huvud1}</tr><tr>${huvud2}</tr></thead>

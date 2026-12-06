@@ -76,7 +76,7 @@ async function supabaseApi() {
 // ---------------------------------------------------------------------------
 // Demoläge: samma regler som i databasen, men allt ligger i webbläsarens localStorage.
 // ---------------------------------------------------------------------------
-const NYCKEL = "klassforsaljning-6c-demo-v4";
+const NYCKEL = "klassforsaljning-6c-demo-v5";
 export const DEMOKOD = "123456";
 
 function demoStart() {

@@ -18,7 +18,7 @@ create table if not exists prisgrupp (
 
 -- Prisnivåer: "1 för 45 kr", "3 för 120 kr". Ett köp får den billigaste kombinationen
 -- av nivåerna för det totala antalet i prisgruppen. Saknas nivån 1 går det bara att köpa
--- antal som nivåerna går jämnt upp i (coasters: 6, 12, 18 …).
+-- antal som nivåerna går jämnt upp i (glasunderlägg: 6, 12, 18 …).
 create table if not exists prisniva (
   prisgrupp  text not null references prisgrupp(id) on delete cascade,
   antal      int  not null check (antal > 0),
@@ -374,8 +374,9 @@ create policy bara_admin on barn_avstamning for all to authenticated
 -- ---------------------------------------------------------------------------
 
 insert into prisgrupp (id, namn) values
-  ('hangen',    'Hängen och kakformar'),
-  ('coasters',  'Coasters'),
+  ('hangen',    'Hängen'),
+  ('coasters',  'Glasunderlägg'),
+  ('kakformar', 'Kakformar'),
   ('etiketter', 'Etiketter'),
   ('stjarnor',  'Stjärnor'),
   ('band',      'Luciaband')
@@ -385,6 +386,8 @@ insert into prisniva (prisgrupp, antal, pris_ore) values
   ('hangen',     1,  4500),
   ('hangen',     3, 12000),
   ('coasters',   6, 18000),
+  ('kakformar',  1,  4500),
+  ('kakformar',  3, 12000),
   ('etiketter',  1,  6500),
   ('stjarnor',   1, 10000),
   ('band',       1,  3500)
@@ -393,9 +396,9 @@ on conflict (prisgrupp, antal) do nothing;
 insert into artikel (id, namn, beskrivning, prisgrupp, sortering, synlig) values
   ('ljusa',     'Ljusa hängen',  'Julgranshängen i björkplywood med Vasastansmotiv.',  'hangen',    10, true),
   ('morka',     'Mörka hängen',  'Julgranshängen i MDF med Vasastansmotiv.',           'hangen',    20, true),
-  ('kakformar', 'Kakformar',     'Pepparkaksform med stämpel och utstickare.',         'hangen',    30, true),
-  ('coasters-runda', 'Runda coasters',      'Runda underlägg i plywood med graverat motiv.',      'coasters', 40, true),
-  ('coasters-tak',   'Takformade coasters', 'Takformade underlägg i plywood med graverat motiv.', 'coasters', 45, true),
+  ('coasters-runda', 'Runda glasunderlägg',      'Runda glasunderlägg i plywood med graverat motiv.',      'coasters',  30, true),
+  ('coasters-tak',   'Takformade glasunderlägg', 'Takformade glasunderlägg i plywood med graverat motiv.', 'coasters',  35, true),
+  ('kakformar', 'Kakformar',     'Pepparkaksform med stämpel och utstickare.',         'kakformar', 40, true),
   ('etiketter', 'Etiketter, 10-pack', '10 paketetiketter med blandade Vasastansmotiv.', 'etiketter', 50, true),
   ('elefantstjarnor', 'Elefantstjärnor', 'Stjärna av sadelgjord.',                   'stjarnor',  60, true),
   ('julstjarna',      'Julstjärna',      'Julstjärna.',                              'stjarnor',  65, false),

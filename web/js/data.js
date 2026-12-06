@@ -13,8 +13,9 @@ const MOTIV = [
 
 export function startKatalog() {
   const grupper = [
-    { id: "hangen", namn: "Hängen och kakformar" },
-    { id: "coasters", namn: "Coasters" },
+    { id: "hangen", namn: "Hängen" },
+    { id: "coasters", namn: "Glasunderlägg" },
+    { id: "kakformar", namn: "Kakformar" },
     { id: "etiketter", namn: "Etiketter" },
     { id: "stjarnor", namn: "Stjärnor" },
     { id: "band", namn: "Luciaband" },
@@ -23,6 +24,8 @@ export function startKatalog() {
     { prisgrupp: "hangen", antal: 1, pris_ore: 4500 },
     { prisgrupp: "hangen", antal: 3, pris_ore: 12000 },
     { prisgrupp: "coasters", antal: 6, pris_ore: 18000 },
+    { prisgrupp: "kakformar", antal: 1, pris_ore: 4500 },
+    { prisgrupp: "kakformar", antal: 3, pris_ore: 12000 },
     { prisgrupp: "etiketter", antal: 1, pris_ore: 6500 },
     { prisgrupp: "stjarnor", antal: 1, pris_ore: 10000 },
     { prisgrupp: "band", antal: 1, pris_ore: 3500 },
@@ -30,9 +33,9 @@ export function startKatalog() {
   const artiklar = [
     { id: "ljusa", namn: "Ljusa hängen", beskrivning: "Julgranshängen i björkplywood med Vasastansmotiv.", prisgrupp: "hangen", sortering: 10, synlig: true, bild: null },
     { id: "morka", namn: "Mörka hängen", beskrivning: "Julgranshängen i MDF med Vasastansmotiv.", prisgrupp: "hangen", sortering: 20, synlig: true, bild: null },
-    { id: "kakformar", namn: "Kakformar", beskrivning: "Pepparkaksform med stämpel och utstickare.", prisgrupp: "hangen", sortering: 30, synlig: true, bild: null },
-    { id: "coasters-runda", namn: "Runda coasters", beskrivning: "Runda underlägg i plywood med graverat motiv.", prisgrupp: "coasters", sortering: 40, synlig: true, bild: null },
-    { id: "coasters-tak", namn: "Takformade coasters", beskrivning: "Takformade underlägg i plywood med graverat motiv.", prisgrupp: "coasters", sortering: 45, synlig: true, bild: null },
+    { id: "coasters-runda", namn: "Runda glasunderlägg", beskrivning: "Runda glasunderlägg i plywood med graverat motiv.", prisgrupp: "coasters", sortering: 30, synlig: true, bild: null },
+    { id: "coasters-tak", namn: "Takformade glasunderlägg", beskrivning: "Takformade glasunderlägg i plywood med graverat motiv.", prisgrupp: "coasters", sortering: 35, synlig: true, bild: null },
+    { id: "kakformar", namn: "Kakformar", beskrivning: "Pepparkaksform med stämpel och utstickare.", prisgrupp: "kakformar", sortering: 40, synlig: true, bild: null },
     { id: "etiketter", namn: "Etiketter, 10-pack", beskrivning: "10 paketetiketter med blandade Vasastansmotiv.", prisgrupp: "etiketter", sortering: 50, synlig: true, bild: null },
     { id: "elefantstjarnor", namn: "Elefantstjärnor", beskrivning: "Stjärna av sadelgjord.", prisgrupp: "stjarnor", sortering: 60, synlig: true, bild: null },
     { id: "julstjarna", namn: "Julstjärna", beskrivning: "Julstjärna.", prisgrupp: "stjarnor", sortering: 65, synlig: false, bild: null },
