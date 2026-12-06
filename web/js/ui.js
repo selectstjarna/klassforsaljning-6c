@@ -30,6 +30,17 @@ export function platshallare(artikelId, motiv) {
     + `<text x="32" y="55" font-family="sans-serif" font-size="9" fill="${fg}" text-anchor="middle" opacity=".85">${esc(etikett)}</text></svg>`;
   return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
 }
+// Stor platshållare för korten på startsidan, tills det finns foton.
+export function kortPlatshallare(a) {
+  const [bg, fg] = FARG[a.id] || ["#DDD", "#333"];
+  const ord = a.namn.split(" ");
+  const rader = ord.length > 1 ? [ord.slice(0, Math.ceil(ord.length / 2)).join(" "), ord.slice(Math.ceil(ord.length / 2)).join(" ")] : [a.namn];
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300"><rect width="400" height="300" fill="${bg}"/>`
+    + rader.map((r, i) => `<text x="200" y="${150 + (i - (rader.length - 1) / 2) * 40}" font-family="sans-serif" font-size="32" font-weight="700" fill="${fg}" text-anchor="middle" dominant-baseline="middle">${esc(r)}</text>`).join("")
+    + `<text x="200" y="270" font-family="sans-serif" font-size="15" fill="${fg}" text-anchor="middle" opacity=".7">Foto kommer</text></svg>`;
+  return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+}
+
 export const bild = (artikel, variant) => (variant && variant.bild) || artikel.bild || platshallare(artikel.id, variant && variant.motiv);
 
 // Kort text för varorna i en beställning: "2 Ljusa hängen Stadsbiblioteket, 6 Runda glasunderlägg Koppartälten"

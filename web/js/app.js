@@ -1,7 +1,7 @@
 // Föräldrasidan: sortiment, varukorg, inloggning, beställning, betalning och mina beställningar.
 import { skapaApi, DEMO, DEMOKOD } from "./api.js";
 import { prisaKorg, pristext } from "./pricing.js";
-import { esc, kr, datum, statusPill, bild, varuText, toast, bekraftat } from "./ui.js";
+import { esc, kr, datum, statusPill, bild, kortPlatshallare, varuText, toast, bekraftat } from "./ui.js";
 import { swishLank, swishQrSvg, swishMeddelande, snyggtNummer } from "./swish.js";
 import { CONFIG } from "./config.js";
 
@@ -13,6 +13,9 @@ let api, katalog, session = null, profil = null;
 let korg = laddaKorg();
 const login = { epost: "", skickad: false, fel: "", upptagen: false };
 let valtBarn = null, annatBarn = "", bestallFel = "", upptagen = false;
+// På mobilen visas motivtabellen en artikel i taget, med flikar.
+const mobil = window.matchMedia("(max-width: 760px)");
+let mobilFlik = null;
 
 function laddaKorg() { try { return JSON.parse(localStorage.getItem(KORG)) || {}; } catch (e) { return {}; } }
 function sparaKorg() { try { localStorage.setItem(KORG, JSON.stringify(korg)); } catch (e) { /* inget */ } }
@@ -89,15 +92,15 @@ function matris(artiklar) {
     const celler = grupper.map((g, gi) => g.artiklar.map((a, ai) => {
       const v = katalog.varianter.find(x => x.artikel_id === a.id && x.motiv === m && x.synlig);
       const klass = "cell" + (gi > 0 && ai === 0 ? " ny-grupp" : "");
-      if (!v) return `<td class="${klass}"><span class="mlabel">${esc(a.namn)}</span><span class="hint">–</span></td>`;
-      return `<td class="${klass}"><span class="mlabel">${esc(a.namn)}</span>${stepper(v)}${kvar(v.id) ? `<span class="kvar">${kvar(v.id)} kvar</span>` : ""}</td>`;
+      if (!v) return `<td class="${klass}" data-kol="${esc(a.id)}"><span class="mlabel">${esc(a.namn)}</span><span class="hint">–</span></td>`;
+      return `<td class="${klass}" data-kol="${esc(a.id)}"><span class="mlabel">${esc(a.namn)}</span>${stepper(v)}${kvar(v.id) ? `<span class="kvar">${kvar(v.id)} kvar</span>` : ""}</td>`;
     }).join("")).join("");
     const forsta = artiklar.map(a => katalog.varianter.find(x => x.artikel_id === a.id && x.motiv === m)).find(Boolean);
     const forstaArt = artiklar.find(a => a.id === forsta.artikel_id);
     return `<tr><td class="img">${bildTagg(forstaArt, forsta)}</td><th scope="row">${esc(m)}</th>${celler}</tr>`;
   }).join("");
   const huvud1 = grupper.map((g, gi) => `<th colspan="${g.artiklar.length}" class="cell ghead${gi > 0 ? " ny-grupp" : ""}">${esc(g.namn)}<span class="gpris">${esc(pristext(katalog.nivaer.filter(n => n.prisgrupp === g.id)))}</span></th>`).join("");
-  const huvud2 = grupper.map((g, gi) => g.artiklar.map((a, ai) => `<th class="cell${gi > 0 && ai === 0 ? " ny-grupp" : ""}" title="${esc(a.namn)}">${g.artiklar.length > 1 ? esc(kortNamn(a, g)) : ""}</th>`).join("")).join("");
+  const huvud2 = grupper.map((g, gi) => g.artiklar.map((a, ai) => `<th class="cell${gi > 0 && ai === 0 ? " ny-grupp" : ""}" data-kol="${esc(a.id)}" title="${esc(a.namn)}">${g.artiklar.length > 1 ? esc(kortNamn(a, g)) : ""}</th>`).join("")).join("");
   return `<section class="block" id="matris">
     <div class="block-head"><h2>Vasastansmotiven</h2><p class="note">${note}</p></div>
     <div class="scroll"><table class="grid matris"><thead><tr><th class="img" rowspan="2"></th><th rowspan="2">Motiv</th>${huvud1}</tr><tr>${huvud2}</tr></thead>
@@ -141,12 +144,58 @@ function ovrigt(artiklar) {
     <tbody>${rader}</tbody></table></section>`;
 }
 
+// Startsidan: en introduktion och ett kort per artikel. Korten leder ner till beställningen.
+function landning(artiklar) {
+  const kort = artiklar.map(a => {
+    const foto = a.bild || synligaVarianter(a).find(v => v.bild)?.bild;
+    const nivaer = katalog.nivaer.filter(n => n.prisgrupp === a.prisgrupp);
+    const kvarTot = synligaVarianter(a).reduce((n, v) => n + kvar(v.id), 0);
+    const motiv = synligaVarianter(a).filter(v => v.motiv && kvar(v.id)).length;
+    const info = a.matris ? `${motiv} motiv kvar` : synligaVarianter(a).length > 1 ? `${synligaVarianter(a).length} varianter` : `${kvarTot} kvar`;
+    return `<button type="button" class="kort" data-a="gatill" data-id="${esc(a.id)}">
+      <img src="${esc(foto || kortPlatshallare(a))}" alt="" loading="lazy">
+      <span class="kort-text"><b>${esc(a.namn)}</b><span class="kort-pris">${esc(pristext(nivaer))}</span>
+      <span class="hint">${esc(a.beskrivning)}</span><span class="kort-info">${esc(info)}</span></span></button>`;
+  }).join("");
+  return `<section class="hero"><h2>Julsaker med Vasastansmotiv</h2>
+    <p>Det här blev kvar efter 6C:s julmarknad. Beställ här, betala med Swish och få varorna med ditt barn till skolan. Överskottet går till klassresan.</p>
+    <p><button type="button" class="btn primary" data-a="gatill" data-id="bestall">Börja beställa</button></p></section>
+    <div class="kort-grid">${kort}</div>`;
+}
+
+// Mobil: en flik per artikel och en kort lista med motiven.
+function mobilMatris(artiklar) {
+  if (!artiklar.some(a => a.id === mobilFlik)) mobilFlik = artiklar[0].id;
+  const a = artiklar.find(x => x.id === mobilFlik);
+  const g = katalog.grupper.find(x => x.id === a.prisgrupp);
+  const nivaer = katalog.nivaer.filter(n => n.prisgrupp === g.id);
+  const syskon = artiklar.filter(x => x.prisgrupp === a.prisgrupp);
+  const valt = x => katalog.varianter.filter(v => v.artikel_id === x.id).reduce((n, v) => n + (korg[v.id] || 0), 0);
+  const flikar = artiklar.map(x => `<button type="button" role="tab" data-a="flik" data-id="${esc(x.id)}" aria-selected="${x.id === a.id}">${esc(x.namn)}${valt(x) ? `<span class="badge">${valt(x)}</span>` : ""}</button>`).join("");
+  const rader = synligaVarianter(a).map(v => `<tr class="${kvar(v.id) || korg[v.id] ? "" : "slut"}">
+      <td class="img">${bildTagg(a, v)}</td><td>${esc(v.motiv)}<br><span class="hint">${kvar(v.id) ? kvar(v.id) + " kvar" : "Slut"}</span></td>
+      <td class="num">${kvar(v.id) || korg[v.id] ? stepper(v) : ""}</td></tr>`).join("");
+  const r = prisaKorg(katalog, korg).grupper.find(x => x.id === g.id);
+  const pris = !r ? "" : r.pris == null ? `<p class="err">${esc(r.fel)}</p>`
+    : `<p><b>${esc(g.namn)}: ${r.antal} st, ${kr(r.pris)}</b>${r.brutto > r.pris ? ` <s class="hint">${kr(r.brutto)}</s>` : ""}${r.tips ? `<br><span class="tips">${esc(r.tips)}</span>` : ""}</p>`;
+  return `<section class="block" id="matris">
+    <div class="block-head"><h2>Vasastansmotiven</h2></div>
+    <div class="flikar" role="tablist" aria-label="Vara">${flikar}</div>
+    <div class="flik-info"><p><b>${esc(a.namn)}</b> · ${esc(pristext(nivaer))}</p><p class="hint">${esc(a.beskrivning)} ${esc(blandtext(g, syskon, nivaer))}</p>${pris}</div>
+    <table class="grid"><tbody>${rader}</tbody></table></section>`;
+}
+
 function vySortiment() {
   const synliga = sorterade(katalog.artiklar.filter(a => a.synlig && synligaVarianter(a).length));
   const medMotiv = synliga.filter(a => a.matris);
   const utanMotiv = synliga.filter(a => !a.matris);
-  view.innerHTML = `<p class="intro">Det här blev kvar efter julmarknaden. <strong>Beställ, betala med Swish och få varorna med ditt barn till skolan.</strong> Överskottet går till klassresan.</p>`
-    + (medMotiv.length ? matris(medMotiv) : "") + (utanMotiv.length ? ovrigt(utanMotiv) : "");
+  view.innerHTML = landning(synliga)
+    + `<h2 class="sektion" id="bestall">Beställ</h2>`
+    + (medMotiv.length ? (mobil.matches ? mobilMatris(medMotiv) : matris(medMotiv)) : "")
+    + (utanMotiv.length ? ovrigt(utanMotiv) : "");
+  // Visa den valda fliken även om den ligger utanför skärmen i sidled.
+  const flik = view.querySelector('.flikar [aria-selected="true"]');
+  if (flik) flik.parentElement.scrollLeft = flik.offsetLeft - flik.parentElement.offsetLeft - 10;
 }
 
 function ritaKorgrad() {
@@ -358,6 +407,8 @@ view.addEventListener("click", async e => {
   if (el.dataset.order && !e.target.closest("a")) { location.hash = "#/order/" + el.dataset.order; return; }
   const a = el.dataset.a, id = el.dataset.id;
   if (a === "visabild") { visaBild(el.dataset.src, el.dataset.alt); return; }
+  if (a === "flik") { mobilFlik = id; render(); return; }
+  if (a === "gatill") { gaTill(id); return; }
   if (a === "inc") andraAntal(id, (korg[id] || 0) + 1);
   else if (a === "dec") andraAntal(id, (korg[id] || 0) - 1);
   else if (a === "bytepost") { login.skickad = false; login.fel = ""; render(); }
@@ -388,6 +439,20 @@ view.addEventListener("input", e => {
     if (r && !r.checked) { r.checked = true; valtBarn = ""; }
   }
 });
+
+// Från ett kort på startsidan ner till rätt ställe i beställningen.
+function gaTill(id) {
+  const a = artikel(id);
+  let mal = document.getElementById("bestall");
+  if (a && a.matris) {
+    if (mobil.matches) { mobilFlik = id; render(); }
+    mal = document.getElementById("matris");
+    const kol = document.querySelectorAll(`#matris [data-kol="${CSS.escape(id)}"]`);
+    kol.forEach(el => { el.classList.remove("markerad"); void el.offsetWidth; el.classList.add("markerad"); });
+  } else if (a) mal = document.getElementById("art-" + id) || mal;
+  mal = document.getElementById(mal.id);
+  if (mal) mal.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
+}
 
 function visaBild(src, alt) {
   const d = document.createElement("div");
@@ -463,6 +528,7 @@ async function start() {
   await Promise.all([uppdateraKatalog(), laddaSession()]);
   api.onAuth(async () => { await laddaSession(); render(); });
   window.addEventListener("hashchange", () => { bestallFel = ""; render(); window.scrollTo(0, 0); });
+  mobil.addEventListener("change", () => render());
   render();
 }
 
