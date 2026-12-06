@@ -86,6 +86,7 @@ export function startKatalog() {
     "kakformar-karlbergs-slott": "img/kakformar-karlbergs-slott.jpg",
     "kakformar-sven-harrys": "img/kakformar-sven-harrys.jpg",
     "kakformar-matteuskyrkan": "img/kakformar-matteuskyrkan.jpg",
+    "kakformar-stadsbiblioteket": "img/kakformar-stadsbiblioteket.jpg",
     "coasters-tak-koppartalten": "img/coasters-tak-koppartalten.jpg",
     "coasters-tak-t-banan": "img/coasters-tak-t-banan.jpg",
   };
@@ -141,7 +142,7 @@ export function startKatalog() {
     return { id: a + "-" + nyckel, artikel_id: a, motiv: MOTIV[i][1], antal_totalt: antal, sortering: i + 1, synlig: true, bild: FOTON[a + "-" + nyckel] || null };
   });
   const ovrigt = [
-    ["etiketter", "etiketter", "", 20, null],
+    ["etiketter", "etiketter", "", 20, "img/etiketter.jpg"],
     ["julstjarna-sackvav", "julstjarna", "Säckväv", 2, "img/julstjarna-sackvav.jpg"],
     ["julstjarna-sadelgjord", "julstjarna", "Sadelgjord", 2, "img/julstjarna-sadelgjord.jpg"],
     ["elefantstjarna", "elefantstjarna", "", 5, "img/elefantstjarna.jpg"],

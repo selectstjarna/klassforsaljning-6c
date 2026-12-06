@@ -525,6 +525,8 @@ from (values
   ('kakformar-karlbergs-slott', 'img/kakformar-karlbergs-slott.jpg'),
   ('kakformar-sven-harrys', 'img/kakformar-sven-harrys.jpg'),
   ('kakformar-matteuskyrkan', 'img/kakformar-matteuskyrkan.jpg'),
+  ('kakformar-stadsbiblioteket', 'img/kakformar-stadsbiblioteket.jpg'),
+  ('etiketter', 'img/etiketter.jpg'),
   ('coasters-tak-koppartalten', 'img/coasters-tak-koppartalten.jpg'),
   ('coasters-tak-t-banan', 'img/coasters-tak-t-banan.jpg')
 ) as f(id, bild)
