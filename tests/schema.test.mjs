@@ -124,7 +124,7 @@ ok(r.rows?.[0]?.epost === "anna@x.se", "Joel ser förälderns e-post");
 r = await as("joel", "select status from satt_status($1,'betald')", [o1.id]);
 ok(r.rows?.[0]?.status === "betald", "Joel markerar betald");
 r = await as("anna", "select avbryt_bestallning($1)", [o1.id]);
-ok(/redan betald/.test(err(r)), "Anna kan inte avbryta betald: " + err(r));
+ok(/redan anmält/.test(err(r)), "Anna kan inte avbryta betald: " + err(r));
 r = await as("joel", "select status from satt_status($1,'avbruten')", [o1.id]);
 r = await as("anon", "select kvar from lager() where variant_id='ljusa-stadsbiblioteket'");
 ok(r.rows?.[0]?.kvar === 100, "avbruten order ger tillbaka lagret");
@@ -144,6 +144,44 @@ const b = await as("per", "select ordernummer from lagg_bestallning('Olle', $1::
 ok(!a.error && /bara 0 kvar/.test(err(b)), "sista varorna går bara till den första");
 r = await as("per", "select barn from profil");
 ok(JSON.stringify(r.rows?.[0]?.barn) === '["Olle"]', "nytt barnnamn läggs inte till vid misslyckad order");
+
+// Betalflödet: anmäld betalning, reservation som går ut, mottagen
+await db.exec("reset role; update variant set antal_totalt = 3 where id='ljusa-matteuskyrkan'");
+const kvar = async id => (await db.query("select kvar from lager() where variant_id=$1", [id])).rows[0].kvar;
+r = await as("anna", "select * from lagg_bestallning('Maja', $1::jsonb)", [JSON.stringify([{ variant_id: "ljusa-matteuskyrkan", antal: 2 }])]);
+const o3 = r.rows[0];
+ok(await kvar("ljusa-matteuskyrkan") === 1, "ny beställning reserverar varorna");
+r = await as("per", "select markera_betald($1)", [o3.id]);
+ok(/finns inte/.test(err(r)), "Per kan inte anmäla betalning för Annas order");
+r = await as("anna", "select markera_mottagen($1)", [o3.id]);
+ok(/inte skickade/.test(err(r)), "kan inte markera mottagen innan den är skickad");
+// låt reservationen gå ut
+await db.exec(`reset role; update bestallning set skapad = now() - interval '61 minutes' where id='${o3.id}'`);
+ok(await kvar("ljusa-matteuskyrkan") === 3, "efter 60 minuter utan anmäld betalning släpps varorna");
+r = await as("anna", "select status, anmald is not null a from markera_betald($1)", [o3.id]);
+ok(r.rows?.[0]?.status === "anmald" && r.rows[0].a, "anmäla betalning efter utgången reservation går när varorna finns kvar");
+ok(await kvar("ljusa-matteuskyrkan") === 1, "anmäld betalning håller varorna igen");
+await db.exec(`reset role; update bestallning set skapad = now() - interval '5 hours' where id='${o3.id}'`);
+ok(await kvar("ljusa-matteuskyrkan") === 1, "anmäld betalning släpps inte efter en timme");
+r = await as("anna", "select avbryt_bestallning($1)", [o3.id]);
+ok(/redan anmält/.test(err(r)), "kan inte avbryta efter anmäld betalning");
+r = await as("joel", "select status from satt_status($1,'skickad')", [o3.id]);
+r = await as("anna", "select status from markera_mottagen($1)", [o3.id]);
+ok(r.rows?.[0]?.status === "mottagen", "Anna markerar att varorna har kommit");
+ok(await kvar("ljusa-matteuskyrkan") === 1, "mottagen order håller fortfarande varorna");
+// utgången reservation och varorna har tagit slut
+r = await as("per", "select * from lagg_bestallning('Olle', $1::jsonb)", [JSON.stringify([{ variant_id: "ljusa-matteuskyrkan", antal: 1 }])]);
+const o4 = r.rows[0];
+await db.exec(`reset role; update bestallning set skapad = now() - interval '2 hours' where id='${o4.id}'`);
+r = await as("anna", "select * from lagg_bestallning('Maja', $1::jsonb)", [JSON.stringify([{ variant_id: "ljusa-matteuskyrkan", antal: 1 }])]);
+ok(!r.error, "den utgångna reservationen gav plats åt en ny beställning");
+r = await as("per", "select markera_betald($1)", [o4.id]);
+ok(/hann ta slut/.test(err(r)), "anmälan efter utgången reservation nekas när varan är slut: " + err(r));
+r = await as("joel", "select satt_status($1,'betald')", [o4.id]);
+ok(/inte kvar/.test(err(r)), "Joel kan inte heller markera den betald när varan är slut");
+// profilen: namn utan barn behåller tidigare barn
+r = await as("anna", "select barn from spara_profil('Anna Ek', null)");
+ok((r.rows?.[0]?.barn || []).includes("Maja"), "spara namn utan barn behåller barnen");
 
 console.log(fel ? `\n${fel} fel` : "\nAllt gick igenom");
 process.exit(fel ? 1 : 0);

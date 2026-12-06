@@ -27,37 +27,39 @@ Resultatet hamnar i `tests/webb/resultat/`. Där finns `rapport.md` och skärmbi
 
 ---
 
-### S01 · Ny förälder beställer för första gången
+### S01 · Ny köpare beställer för första gången
 - **Enheter:** dator, mobil
 - **Körs:** automatiskt
 
 Steg
 1. Öppnar sidan utan att vara inloggad.
 2. Lägger tre hängen i varukorgen: två ljusa och ett mörkt.
-3. Går till kassan, loggar in med e-post och kod och fyller i sitt namn och barnets namn.
-4. Lägger beställningen.
+3. Går till kassan, loggar in med e-post och kod och fyller i sitt namn.
+4. Skriver förnamnet på barnet hen köper av, med liten bokstav, och lägger beställningen.
 
 Förväntat
-- Menyn visar **Logga in** innan inloggningen och förälderns förnamn efteråt.
+- Menyn visar **Logga in** innan inloggningen och köparens förnamn efteråt.
 - Varukorgsikonen i menyn visar antalet varor.
-- Varukorgen finns kvar efter inloggningen, och barnet är förvalt.
-- Ordersidan visar ordernummer, QR-kod och knappen **Öppna Swish**. Swish-länken innehåller beloppet och ordernumret.
+- Profilen frågar bara efter köparens namn. Kassan frågar "Vilket barn i 6C köper du av?".
+- Varukorgen finns kvar efter inloggningen.
+- Barnets namn får stor bokstav.
+- Ordersidan visar ordernummer, QR-kod, knappen **Öppna Swish**, knappen **Jag har betalat** och hur länge varorna är reserverade. Swish-länken innehåller beloppet och ordernumret.
 - Varukorgen är tom efteråt. Menyn visar en pågående beställning, och startsidan säger att den väntar på betalning.
 
-### S02 · Återkommande förälder beställer till ett annat barn
+### S02 · Återkommande köpare köper av ett annat barn
 - **Enheter:** dator, mobil
 - **Körs:** automatiskt
 
 Steg
-1. En förälder med en tidigare beställning loggar in via menyn.
+1. En köpare med en tidigare beställning loggar in via menyn.
 2. Lägger ett glasunderläggspaket (6 st) i korgen och går till kassan.
-3. Väljer **Ett annat barn** och skriver ett nytt namn.
+3. Byter barnets namn till ett annat barn och beställer.
 
 Förväntat
-- Efter inloggningen hamnar föräldern bland varorna, inte på kontosidan.
+- Efter inloggningen hamnar köparen bland varorna, inte på kontosidan.
 - Startsidan hälsar med förnamnet och visar beställningen som väntar på betalning.
-- Det förra barnet är förvalt i kassan.
-- Efter beställningen finns båda barnen att välja nästa gång.
+- Barnet från förra beställningen är förifyllt i kassan.
+- Nästa gång är det senaste barnet förifyllt.
 
 ### S03 · Priser och paket
 - **Enheter:** dator, mobil
@@ -86,31 +88,37 @@ Förväntat
 - Plusknappen slutar öka vid det antal som finns kvar.
 - Ett motiv som är slut har ingen plusknapp och visas som slut.
 
-### S05 · Förälder avbryter sin beställning
+### S05 · Köparen avbryter sin beställning
 - **Enheter:** dator, mobil
 - **Körs:** automatiskt
 
 Steg
 1. Lägger en beställning.
 2. Trycker **Avbryt beställningen** och sedan en gång till för att bekräfta.
+3. Lägger en ny beställning och trycker **Jag har betalat**.
 
 Förväntat
 - Första trycket frågar, och det andra avbryter.
 - Statusen blir Avbruten och lagret räknas tillbaka.
 - Räknaren i menyn och raden på startsidan försvinner.
+- När betalningen är anmäld går beställningen inte längre att avbryta själv.
 
-### S06 · Admin bockar av betalning och leverans
+### S06 · Hela betalflödet: anmäld, betald, skickad, mottagen
 - **Enheter:** dator, mobil
 - **Körs:** automatiskt
 
 Steg
-1. En förälder lägger en beställning.
-2. Admin markerar den som **Betald** och sedan som **Skickad**.
-3. Föräldern tittar på startsidan och under **Mina beställningar** efter varje steg.
+1. En köpare beställer, swishar och trycker **Jag har betalat**.
+2. Admin hittar ordern under **Att stämma av** och trycker **Betald**.
+3. Admin trycker **Skickad**.
+4. Köparen trycker **Jag har fått varorna**.
 
 Förväntat
+- Efter anmälan säger ordersidan och startsidan att betalningen stäms av. Räknaren i menyn är inte längre orange.
+- När admin trycker Betald och Skickad mejlas köparen. Admin får besked om att mejlet gick iväg, och raden visar att köparen är mejlad. I demoläget skickas inga riktiga mejl.
 - Efter Betald står det på startsidan att beställningen packas och skickas med barnet.
-- Efter Skickad står statusen Skickad, och menyn räknar den inte längre som pågående.
+- Efter Skickad står det "Skickad till skolan", och köparen kan markera att varorna har kommit.
+- Mottagen räknas inte längre som pågående.
 
 ### S07 · Admin: översikt, packlista, lager och barn
 - **Enheter:** dator
@@ -156,12 +164,12 @@ Förväntat
 Steg
 1. Skriver en ogiltig e-postadress.
 2. Skriver fel kod och ber om en ny kod.
-3. Fyller i namn med å, ä och ö och två barn.
+3. Fyller i ett namn med å, ä och ö och köper av ett barn vars namn börjar på Ä.
 4. Loggar ut.
 
 Förväntat
 - Ogiltig e-post och fel kod ger tydliga felmeddelanden.
-- Namnet med åäö visas rätt i menyn och i kassan, och båda barnen går att välja.
+- Namnet med åäö visas rätt i menyn och i kassan. Barnets namn får stor bokstav även när det börjar på Ä.
 - Efter utloggningen visar menyn **Logga in**. Startsidan har ingen hälsning, och Mina beställningar ber en logga in.
 
 ### S10 · Riktig inloggning med mejl
@@ -193,6 +201,33 @@ Förväntat
 
 Förväntat
 - Bara den första beställningen går igenom. Den andra får beskedet att varan är slut, och inget säljs i övertid.
+
+### S13 · Reservationen går ut
+- **Enheter:** dator, mobil
+- **Körs:** automatiskt
+
+Steg
+1. En köpare beställer men anmäler inte betalningen.
+2. Det går en timme.
+3. Köparen trycker **Jag har betalat** ändå.
+
+Förväntat
+- Under timmen är varorna reserverade. Efteråt är de tillbaka i lagret, och beställningen räknas inte som pågående.
+- Ordersidan säger att reservationen har gått ut.
+- Finns varorna kvar går det bra att anmäla betalningen ändå, och då reserveras de igen.
+- På adminsidan syns obetalda beställningar med utgången reservation under **Utgångna**.
+
+### S14 · Riktigt mejl när admin markerar betald och skickad
+- **Enheter:** dator
+- **Körs:** manuellt
+
+Steg
+1. Lägg en testorder på testadressen med din egen e-post och tryck **Jag har betalat**.
+2. Markera den som **Betald** och sedan **Skickad** på adminsidan.
+
+Förväntat
+- Två mejl kommer från rodabergsskolan6c@gmail.com med ordernummer, varor, barnets namn och en länk till ordern.
+- Adminsidan visar "Mejl skickat till …" och raden visar när köparen mejlades.
 
 ---
 

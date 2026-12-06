@@ -176,11 +176,10 @@ class T:
             self.fyll_profil(namn, barn)
 
     def fyll_profil(self, namn, barn=()):
+        """Profilen har bara köparens namn. Barnet skrivs i kassan; barn[0] blir förval för bestall()."""
         self.page.fill("#namn", namn)
-        for i, b in enumerate(barn):
-            if i:
-                self.page.click('[data-a="merbarn"]')
-            self.page.locator("[data-barn]").nth(i).fill(b)
+        if barn:
+            self.barn = barn[0]
         self.page.click('form[data-form="profil"] button[type="submit"]')
         self.vanta(400)
 
@@ -191,17 +190,40 @@ class T:
 
     # Beställning ----------------------------------------------------------
     def bestall(self, barn=None):
-        """I kassan: välj barn (eller skriv ett nytt) och lägg beställningen. Returnerar ordernumret."""
+        """I kassan: skriv barnets förnamn (annars behålls förvalet) och lägg beställningen. Returnerar ordernumret."""
+        falt = self.page.locator("#barn-namn")
         if barn is not None:
-            radio = self.page.locator(f'input[name="barn"][value="{barn}"]')
-            if radio.count():
-                radio.check()
-            else:
-                self.page.fill("#annat-barn", barn)
+            falt.fill(barn)
+        elif not falt.input_value() and getattr(self, "barn", None):
+            falt.fill(self.barn)
         self.page.click('form[data-form="bestall"] button[type="submit"]')
         self.page.wait_for_selector("#view .ordernr")
         self.vanta()
         return re.search(r"Order (\w{4})", self.page.inner_text("#view .ordernr")).group(1)
+
+    def anmal_betalning(self, nr):
+        self.oppna("/order/" + nr)
+        self.page.click('[data-a="anmal"]')
+        self.page.wait_for_selector("#view .pill:has-text('Betalning anmäld')")
+        self.vanta()
+
+    def admin_status(self, nr, status):
+        """På adminsidan: tryck knappen som sätter ordern till status."""
+        self.page.click(f'tr:has-text("{nr}") [data-s="{status}"]')
+        self.page.wait_for_selector(f'#toast:has-text("{nr}")')
+        self.vanta(200)
+
+    def aldra_order(self, nr, minuter):
+        """Demoläget: flytta beställningens tid bakåt, som om den lades för länge sedan."""
+        self.page.evaluate("""([nr, min]) => {
+            const k = Object.keys(localStorage).find(x => x.startsWith("klassforsaljning-6c-demo"));
+            const s = JSON.parse(localStorage.getItem(k));
+            const b = s.bestallningar.find(x => x.ordernummer === nr);
+            b.skapad = new Date(Date.now() - min * 60e3).toISOString();
+            localStorage.setItem(k, JSON.stringify(s));
+        }""", [nr, minuter])
+        self.page.reload()
+        self.page.wait_for_selector("#view > :not(.hint)")
 
     def kvar(self, vid):
         """Antal kvar som sortimentet visar för en variant (0 om slut)."""

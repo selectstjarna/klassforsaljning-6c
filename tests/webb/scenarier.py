@@ -17,7 +17,7 @@ LITE_KVAR = "morka-t-banan"        # 3 kvar
 SLUT = "morka-koppartalten"        # 0 kvar
 
 
-def ny_forälder_med_order(t, epost="ny@exempel.se", namn="Nora Nyberg", barn="Nils Nyberg"):
+def ny_forälder_med_order(t, epost="ny@exempel.se", namn="Nora Nyberg", barn="Nils"):
     """Loggar in en ny förälder, beställer ett ljust hänge och returnerar ordernumret."""
     t.oppna("/")
     t.logga_in(epost, namn, [barn])
@@ -43,10 +43,13 @@ def s01(t):
     t.logga_in("anna@exempel.se", via_meny=False)
     t.krav(t.page.locator('form[data-form="profil"]').count() == 1, "ny förälder får fylla i namn")
     t.bild("kassa-profil", hela=True)
-    t.fyll_profil("Anna Andersson", ["Maja Andersson"])
+    t.kolla("Ditt barn" not in t.text() and t.page.locator("[data-barn]").count() == 0, "profilen frågar bara efter namnet")
+    t.fyll_profil("Anna Andersson")
     t.kolla("Anna" in t.meny() and "Logga in" not in t.meny(), "menyn visar förnamnet")
     t.kolla(t.rakn("#/kassa") == 3, "varukorgen finns kvar efter inloggningen")
-    t.kolla(t.page.is_checked('input[name="barn"][value="Maja Andersson"]'), "barnet är förvalt")
+    t.kolla("Vilket barn i 6C köper du av" in t.text(), "kassan frågar vilket barn man köper av")
+    t.kolla(t.page.input_value("#barn-namn") == "", "ingen förvald barn för en ny köpare")
+    t.page.fill("#barn-namn", "maja")
     t.kolla("120 kr" in t.text(), "kassan visar 120 kr")
     t.bild("kassa-bestall", hela=True)
 
@@ -56,6 +59,8 @@ def s01(t):
     t.kolla(href.startswith("https://app.swish.nu/1/p/sw/?sw=") and "amt=120" in href and nr in href, "Swish-länken har belopp och ordernummer")
     t.kolla(t.rakn("#/kassa") == 0, "varukorgen är tom efter beställningen")
     t.kolla(t.rakn("#/mina") == 1, "menyn visar en pågående beställning")
+    t.kolla("Maja" in t.text() and "reserverade till" in t.text(), "barnets namn med stor bokstav och reservationstiden visas")
+    t.kolla(t.page.locator('[data-a="anmal"]').count() == 1, "knappen Jag har betalat finns")
     t.bild("order", hela=True)
 
     t.oppna("/")
@@ -70,7 +75,7 @@ def s01(t):
 
 @scenario("S02")
 def s02(t):
-    nr1 = ny_forälder_med_order(t, "bo@exempel.se", "Bo Berg", ["Bea Berg"][0])
+    nr1 = ny_forälder_med_order(t, "bo@exempel.se", "Bo Berg", "Bea")
     t.logga_ut()
     t.kolla("Logga in" in t.meny(), "utloggad")
 
@@ -86,8 +91,8 @@ def s02(t):
     t.plus(TAK, 3)
     t.kolla("180 kr" in t.korgrad(), "3 runda och 3 takformade blir ett paket för 180 kr")
     t.till_kassan()
-    t.kolla(t.page.is_checked('input[name="barn"][value="Bea Berg"]'), "förra barnet är förvalt")
-    nr2 = t.bestall("Bill Berg")
+    t.kolla(t.page.input_value("#barn-namn") == "Bea", "förra barnet är förifyllt")
+    nr2 = t.bestall("Bill")
     t.kolla(nr2 != nr1, "ny order " + nr2)
     t.kolla(t.rakn("#/mina") == 2, "menyn visar två pågående")
 
@@ -95,9 +100,8 @@ def s02(t):
     t.kolla("2 beställningar väntar på betalning" in t.text(".statusrad"), "startsidan sammanfattar två obetalda")
     t.plus(LJUS)
     t.till_kassan()
-    t.kolla(t.page.locator('input[name="barn"][value="Bea Berg"]').count() == 1
-            and t.page.locator('input[name="barn"][value="Bill Berg"]').count() == 1, "båda barnen går att välja")
-    t.bild("kassa-tva-barn", hela=True)
+    t.kolla(t.page.input_value("#barn-namn") == "Bill", "senaste barnet är förifyllt")
+    t.bild("kassa-senaste-barn", hela=True)
 
 
 @scenario("S03")
@@ -165,34 +169,76 @@ def s05(t):
     t.oppna("/")
     t.kolla(t.page.locator(".statusrad.aktiv").count() == 0, "startsidan visar ingen obetald order")
     t.kolla(t.kvar(LJUS) == fore, "lagret är tillbaka")
+    t.oppna("/")
+    t.plus(LJUS)
+    t.till_kassan()
+    nr2 = t.bestall()
+    t.anmal_betalning(nr2)
+    t.kolla(t.page.locator('[data-a="avbryt"]').count() == 0, "efter anmäld betalning går det inte att avbryta själv")
 
 
 @scenario("S06")
 def s06(t):
-    nr = ny_forälder_med_order(t, "olle@exempel.se", "Olle Olsson", "Otto Olsson")
+    nr = ny_forälder_med_order(t, "olle@exempel.se", "Olle Olsson", "Otto")
+    t.anmal_betalning(nr)
+    t.kolla("Joel stämmer av" in t.text(), "ordersidan säger att betalningen stäms av")
+    t.oppna("/")
+    t.kolla("anmäld" in t.text(".statusrad"), "startsidan: betalningen är anmäld")
+    t.kolla(t.page.locator("#nav .rakn.varn").count() == 0, "räknaren är inte orange efter anmäld betalning")
+
     t.admin()
     rad = f'tr:has-text("{nr}")'
     t.krav(t.page.locator(rad).count() == 1, "admin ser ordern")
-    t.page.click(f'{rad} [data-s="betald"]')
-    t.page.wait_for_selector(f'{rad} [data-s="skickad"]')
+    t.page.click('[data-a="filter"][data-f="anmald"]')
+    t.vanta()
+    t.kolla(t.page.locator(rad).count() == 1, "ordern syns under Att stämma av")
+    t.admin_status(nr, "betald")
+    t.kolla("Mejl skickat" in t.page.inner_text("#toast"), "admin får besked om att mejlet gick iväg: " + t.page.inner_text("#toast"))
+    t.page.click('[data-a="filter"][data-f="aktiva"]')
+    t.vanta()
+    t.kolla("Mejlat" in t.text(rad), "raden visar att köparen är mejlad")
+    t.bild("admin-betald", hela=True)
     t.oppna("/")
     s = t.text(".statusrad")
-    t.kolla("packas" in s and "Otto Olsson" in s, "startsidan: betald, packas och skickas med Otto")
+    t.kolla("packas" in s and "Otto" in s, "startsidan: betald, packas och skickas med Otto")
     t.kolla(t.rakn("#/mina") == 1, "fortfarande en pågående")
-    t.kolla(t.page.locator("#nav .rakn.varn").count() == 0, "räknaren är inte längre orange")
-    t.bild("betald")
     t.oppna("/mina")
     t.kolla("Betald" in t.text(f'tr:has-text("{nr}")'), "Mina beställningar visar Betald")
 
     t.admin()
-    t.page.click(f'{rad} [data-s="skickad"]')
-    t.vanta(400)
-    t.oppna("/mina")
-    t.kolla("Skickad" in t.text(f'tr:has-text("{nr}")'), "Mina beställningar visar Skickad")
-    t.kolla(t.rakn("#/mina") == 0, "skickad räknas inte som pågående")
+    t.admin_status(nr, "skickad")
+    t.oppna("/order/" + nr)
+    t.kolla("Skickad till skolan" in t.text(), "ordern visar Skickad till skolan")
+    t.page.click('[data-a="mottagen"]')
+    t.page.wait_for_selector("#view .pill:has-text('Mottagen')")
+    t.kolla(t.rakn("#/mina") == 0, "mottagen räknas inte som pågående")
     t.oppna("/")
     t.kolla("Du är inloggad" in t.text(".statusrad"), "startsidan har bara en enkel hälsning")
-    t.bild("skickad")
+    t.bild("mottagen")
+
+
+@scenario("S13")
+def s13(t):
+    t.oppna("/")
+    fore = t.kvar(LJUS)
+    nr = ny_forälder_med_order(t, "tid@exempel.se", "Tina Tid", "Tora")
+    t.oppna("/")
+    t.kolla(t.kvar(LJUS) == fore - 1, "beställningen reserverar varan")
+    t.aldra_order(nr, 61)
+    t.oppna("/")
+    t.kolla(t.kvar(LJUS) == fore, "efter en timme utan anmäld betalning är varan tillbaka i lagret")
+    t.kolla(t.rakn("#/mina") == 0, "den utgångna beställningen räknas inte som pågående")
+    t.oppna("/order/" + nr)
+    t.kolla("Reservationen har gått ut" in t.text(), "ordern visar att reservationen har gått ut")
+    t.bild("utgangen", hela=True)
+    t.page.click('[data-a="anmal"]')
+    t.page.wait_for_selector("#view .pill:has-text('Betalning anmäld')")
+    t.oppna("/")
+    t.kolla(t.kvar(LJUS) == fore - 1, "anmäld betalning efter utgången tid tar varan igen när den finns")
+    t.admin()
+    t.page.click('[data-a="filter"][data-f="utgangen"]')
+    t.vanta()
+    t.kolla(t.page.locator('tr:has-text("KQ7M")').count() == 1, "demoordern KQ7M (20 timmar gammal, obetald) syns som utgången")
 
 
 @scenario("S07")
@@ -246,12 +292,12 @@ def s07(t):
     t.vanta()
     t.kolla(t.page.locator(f"{rad} .mark.ok").count() == 1, "det avstämda barnet har en bock")
 
-    t.page.click('tr:has-text("KQ7M") [data-s="avbruten"]')
-    t.kolla(t.page.inner_text('tr:has-text("KQ7M") [data-s="avbruten"]') == "Säker?", "Avbryt frågar först")
-    t.page.click('tr:has-text("KQ7M") [data-s="avbruten"]')
+    t.page.click('tr:has-text("RB9P") [data-s="avbruten"]')
+    t.kolla(t.page.inner_text('tr:has-text("RB9P") [data-s="avbruten"]') == "Säker?", "Avbryt frågar först")
+    t.page.click('tr:has-text("RB9P") [data-s="avbruten"]')
     t.page.click('[data-a="filter"][data-f="avbruten"]')
-    t.page.wait_for_selector('tr:has-text("KQ7M")')
-    t.kolla("Avbruten" in t.text('tr:has-text("KQ7M")'), "andra klicket avbryter")
+    t.page.wait_for_selector('tr:has-text("RB9P")')
+    t.kolla("Avbruten" in t.text('tr:has-text("RB9P")'), "andra klicket avbryter")
 
 
 @scenario("S08")
@@ -306,12 +352,16 @@ def s09(t):
         t.vanta(300)
     t.skriv_kod()
     t.krav(t.page.locator('form[data-form="profil"]').count() == 1, "profilformuläret visas")
-    t.fyll_profil("Åsa Öberg-Ärlig", ["Örjan Öberg", "Älva Öberg"])
+    t.fyll_profil("Åsa Öberg-Ärlig", ["Örjan"])
     t.kolla("Åsa" in t.meny(), "menyn visar Åsa")
     t.plus(LJUS)
     t.till_kassan()
-    t.kolla(t.page.locator('input[name="barn"][value="Örjan Öberg"]').count() == 1
-            and t.page.locator('input[name="barn"][value="Älva Öberg"]').count() == 1, "båda barnen går att välja")
+    t.page.fill("#barn-namn", "älva")
+    t.bestall()
+    t.kolla("Älva" in t.text(), "barnnamnet med åäö får stor bokstav: Älva")
+    t.plus(LJUS)
+    t.till_kassan()
+    t.kolla(t.page.input_value("#barn-namn") == "Älva", "nästa gång är Älva förifyllt")
     t.kolla("Åsa Öberg-Ärlig" in t.text(), "namnet med åäö visas i kassan")
     t.bild("kassa-aao", hela=True)
 

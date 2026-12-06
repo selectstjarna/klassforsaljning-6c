@@ -6,13 +6,28 @@ export const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;"
 const dtf = new Intl.DateTimeFormat("sv-SE", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 export const datum = t => t ? dtf.format(new Date(t)) : "";
 
+// En ny beställning håller varorna i så här många minuter. Har köparen inte anmält betalningen
+// till dess släpps de. Samma tid står i supabase/schema.sql (reserverar).
+export const RESERVATION_MIN = 60;
+export const reservationSlut = b => new Date(new Date(b.skapad).getTime() + RESERVATION_MIN * 60e3);
+export const utgangen = b => b.status === "ny" && reservationSlut(b) <= new Date();
+// Status att visa: en ny beställning vars reservation gått ut visas som "utgangen".
+export const visadStatus = b => (utgangen(b) ? "utgangen" : b.status);
+
 export const STATUS = {
   ny: { text: "Väntar på betalning", klass: "warn" },
+  utgangen: { text: "Reservationen har gått ut", klass: "off" },
+  anmald: { text: "Betalning anmäld", klass: "done" },
   betald: { text: "Betald", klass: "good" },
-  skickad: { text: "Skickad med barnet", klass: "done" },
+  skickad: { text: "Skickad till skolan", klass: "good" },
+  mottagen: { text: "Mottagen", klass: "good" },
   avbruten: { text: "Avbruten", klass: "off" },
 };
-export const statusPill = st => `<span class="pill ${STATUS[st].klass}">${STATUS[st].text}</span>`;
+// Tar en status eller en beställning.
+export const statusPill = st => {
+  const k = typeof st === "string" ? st : visadStatus(st);
+  return `<span class="pill ${STATUS[k].klass}">${STATUS[k].text}</span>`;
+};
 
 export const normNamn = s => String(s || "").trim().replace(/\s+/g, " ").toLowerCase();
 

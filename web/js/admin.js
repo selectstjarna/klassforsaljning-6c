@@ -1,6 +1,6 @@
 // Adminsidan: ordrar, packlista per barn, lager och priser, avstämning av barnnamn.
 import { skapaApi, DEMO, DEMOKOD } from "./api.js";
-import { esc, kr, datum, statusPill, varuText, toast, normNamn, STATUS, bekraftat } from "./ui.js";
+import { esc, kr, datum, statusPill, varuText, toast, normNamn, STATUS, bekraftat, visadStatus, utgangen } from "./ui.js";
 import { pristext } from "./pricing.js";
 
 const view = document.getElementById("view");
@@ -20,12 +20,16 @@ async function ladda() {
 // ---------------------------------------------------------------------------
 // Ordrar
 // ---------------------------------------------------------------------------
+const st = b => visadStatus(b);  // "utgangen" för en ny beställning vars reservation gått ut
+const BETALD = ["betald", "skickad", "mottagen"];
 const FILTER = {
-  aktiva: ["Alla aktiva", b => b.status !== "avbruten"],
-  ny: ["Väntar på betalning", b => b.status === "ny"],
-  betald: ["Betalda, ej skickade", b => b.status === "betald"],
-  skickad: ["Skickade", b => b.status === "skickad"],
-  avbruten: ["Avbrutna", b => b.status === "avbruten"],
+  aktiva: ["Alla aktiva", b => !["avbruten", "utgangen"].includes(st(b))],
+  anmald: ["Att stämma av", b => st(b) === "anmald"],
+  ny: ["Väntar på betalning", b => st(b) === "ny"],
+  betald: ["Betalda, ej skickade", b => st(b) === "betald"],
+  skickad: ["Skickade", b => ["skickad", "mottagen"].includes(st(b))],
+  utgangen: ["Utgångna", b => st(b) === "utgangen"],
+  avbruten: ["Avbrutna", b => st(b) === "avbruten"],
   alla: ["Alla", () => true],
 };
 
@@ -37,24 +41,44 @@ function barnMark(namn) {
 
 function atgarder(b) {
   const knapp = (status, text, extra = "") => `<button class="btn small ${extra}" type="button" data-a="status" data-id="${esc(b.id)}" data-s="${status}">${text}</button>`;
+  const mejl = typ => `<button class="btn small" type="button" data-a="mejl" data-id="${esc(b.id)}" data-typ="${typ}">Skicka mejlet</button>`;
   return {
     ny: knapp("betald", "Betald") + knapp("avbruten", "Avbryt", "danger"),
-    betald: knapp("skickad", "Skickad") + knapp("ny", "Ångra betald"),
-    skickad: knapp("betald", "Ångra skickad"),
+    utgangen: knapp("betald", "Betald") + knapp("avbruten", "Avbryt", "danger"),
+    anmald: knapp("betald", "Betald", "primary") + knapp("ny", "Ångra anmälan") + knapp("avbruten", "Avbryt", "danger"),
+    betald: knapp("skickad", "Skickad") + knapp(b.anmald ? "anmald" : "ny", "Ångra betald") + (b.mejl_betald ? "" : mejl("betald")),
+    skickad: knapp("betald", "Ångra skickad") + (b.mejl_skickad ? "" : mejl("skickad")),
+    mottagen: knapp("skickad", "Ångra mottagen"),
     avbruten: knapp("ny", "Återställ"),
-  }[b.status];
+  }[st(b)];
+}
+
+// Mejlstatus under statusen: vilka mejl köparen har fått.
+function mejlInfo(b) {
+  const delar = [];
+  if (b.mejl_betald) delar.push(`betalning ${datum(b.mejl_betald)}`);
+  if (b.mejl_skickad) delar.push(`skickad ${datum(b.mejl_skickad)}`);
+  return delar.length ? `<br><span class="hint">Mejlat: ${esc(delar.join(", "))}</span>` : "";
+}
+
+// Mejlar köparen. Fel visas men stoppar inget: statusen är redan ändrad.
+async function meddela(b, typ) {
+  try {
+    const svar = await api.admin.meddela(b.id, typ);
+    return `Mejl skickat till ${svar?.till || "köparen"}.`;
+  } catch (e) { toast(e.message, true); return ""; }
 }
 
 function vyOrdrar() {
   const summa = f => ordrar.filter(f).reduce((n, b) => n + b.summa_ore, 0);
   const antal = f => ordrar.filter(f).length;
   const stats = [
-    ["Väntar på betalning", FILTER.ny[1]], ["Betalda, ej skickade", FILTER.betald[1]], ["Skickade", FILTER.skickad[1]],
+    ["Att stämma av", FILTER.anmald[1]], ["Väntar på betalning", FILTER.ny[1]], ["Betalda, ej skickade", FILTER.betald[1]], ["Skickade", FILTER.skickad[1]],
   ].map(([t, f]) => `<div class="stat"><dt>${t}</dt><dd>${antal(f)} st · ${kr(summa(f))}</dd></div>`).join("")
-    + `<div class="stat"><dt>Betalt totalt</dt><dd>${kr(summa(b => b.status === "betald" || b.status === "skickad"))}</dd></div>`;
+    + `<div class="stat"><dt>Betalt totalt</dt><dd>${kr(summa(b => BETALD.includes(b.status)))}</dd></div>`;
   const q = sok.trim().toLowerCase();
   let lista = ordrar.filter(FILTER[filter][1]).filter(b => !q || [b.ordernummer, b.barn, b.profil?.namn, b.profil?.epost].some(x => String(x || "").toLowerCase().includes(q)));
-  lista = filter === "ny" || filter === "aktiva" ? lista : lista.slice().reverse();
+  lista = ["ny", "anmald", "aktiva"].includes(filter) ? lista : lista.slice().reverse();
   const rader = lista.map(b => `<tr>
       <td><b>${esc(b.ordernummer)}</b></td>
       <td class="nowrap">${datum(b.skapad)}</td>
@@ -62,21 +86,21 @@ function vyOrdrar() {
       <td>${esc(b.barn)}${barnMark(b.barn)}</td>
       <td class="varor">${esc(varuText(katalog, b.bestallning_rad))}</td>
       <td class="num">${kr(b.summa_ore)}</td>
-      <td>${statusPill(b.status)}</td>
+      <td>${statusPill(b)}${mejlInfo(b)}</td>
       <td><div class="btns">${atgarder(b)}</div></td></tr>`).join("");
   return `<dl class="stats">${stats}</dl>
     <div class="filter">${Object.entries(FILTER).map(([k, [t]]) => `<button class="btn small" type="button" data-a="filter" data-f="${k}" aria-pressed="${filter === k}">${t}</button>`).join("")}
       <input type="search" id="sok" placeholder="Sök order, namn, barn, e-post" value="${esc(sok)}"></div>
-    <div class="block scroll"><table class="grid"><thead><tr><th>Order</th><th>Lagd</th><th>Förälder</th><th>Barn</th><th>Varor</th><th class="num">Summa</th><th>Status</th><th></th></tr></thead>
+    <div class="block scroll"><table class="grid"><thead><tr><th>Order</th><th>Lagd</th><th>Köpare</th><th>Barn</th><th>Varor</th><th class="num">Summa</th><th>Status</th><th></th></tr></thead>
     <tbody>${rader || `<tr><td colspan="8" class="hint">Inga beställningar här.</td></tr>`}</tbody></table></div>
-    <p class="hint">Jämför ordernumret i Swish-meddelandet med listan och tryck Betald. Barn med ✓ är avstämda mot klasslistan under fliken Barn.</p>`;
+    <p class="hint">Jämför ordernumret i Swish-meddelandet med listan och tryck Betald, så får köparen ett mejl. Samma sak när du trycker Skickad. Obetalda beställningar släpper varorna efter en timme om köparen inte har anmält betalningen. Barn med ✓ är avstämda mot klasslistan under fliken Barn.</p>`;
 }
 
 // ---------------------------------------------------------------------------
 // Packlista
 // ---------------------------------------------------------------------------
 function vyPacklista() {
-  const aktuella = ordrar.filter(b => b.status === "betald" || (medObetalda && b.status === "ny"));
+  const aktuella = ordrar.filter(b => b.status === "betald" || (medObetalda && ["ny", "anmald"].includes(st(b))));
   const perBarn = new Map();
   for (const b of aktuella) {
     const k = normNamn(b.barn);
@@ -91,7 +115,7 @@ function vyPacklista() {
       .map(({ v, n }) => `<tr><td>${esc(artikel(v.artikel_id).namn)}</td><td>${esc(v.motiv)}</td><td class="num">${n}</td></tr>`).join("");
     const betalda = g.ordrar.filter(b => b.status === "betald");
     return `<section class="block"><div class="block-head"><h2>${esc(g.namn)}${barnMark(g.namn)}</h2>
-        <span class="hint">${g.ordrar.map(b => `${esc(b.ordernummer)} (${esc(b.profil?.namn || "")}${b.status === "ny" ? ", obetald" : ""})`).join(", ")}</span></div>
+        <span class="hint">${g.ordrar.map(b => `${esc(b.ordernummer)} (${esc(b.profil?.namn || "")}${b.status === "ny" ? ", obetald" : b.status === "anmald" ? ", ej avstämd" : ""})`).join(", ")}</span></div>
       <table class="grid"><thead><tr><th>Vara</th><th>Motiv</th><th class="num">Antal</th></tr></thead><tbody>${rader}</tbody></table>
       ${betalda.length ? `<div class="form noprint"><div><button class="btn small" type="button" data-a="skickat" data-ids="${esc(betalda.map(b => b.id).join(","))}">Markera ${betalda.length === 1 ? "ordern" : `de ${betalda.length} betalda ordrarna`} som skickade</button></div></div>` : ""}</section>`;
   }).join("");
@@ -105,7 +129,7 @@ function vyPacklista() {
 // ---------------------------------------------------------------------------
 function vyLager() {
   const bestallt = {};
-  ordrar.filter(b => b.status !== "avbruten").forEach(b => b.bestallning_rad.forEach(r => { bestallt[r.variant_id] = (bestallt[r.variant_id] || 0) + r.antal; }));
+  ordrar.filter(b => !["avbruten", "utgangen"].includes(st(b))).forEach(b => b.bestallning_rad.forEach(r => { bestallt[r.variant_id] = (bestallt[r.variant_id] || 0) + r.antal; }));
   const artiklar = sorterade(katalog.artiklar).map(a => {
     const rader = sorterade(katalog.varianter.filter(v => v.artikel_id === a.id)).map(v => `<tr>
         <td>${v.motiv ? `<input type="text" value="${esc(v.motiv)}" data-variant="${esc(v.id)}" data-falt="motiv" aria-label="Motiv">` : '<span class="hint">(inget motiv)</span>'}</td>
@@ -144,27 +168,27 @@ function vyBarn() {
   const lagg = (namn, forälder, order) => {
     const k = normNamn(namn);
     if (!k) return;
-    if (!barn.has(k)) barn.set(k, { namn: namn.trim(), varianter: new Set(), foraldrar: new Set(), ordrar: 0 });
+    if (!barn.has(k)) barn.set(k, { namn: namn.trim(), varianter: new Set(), foraldrar: new Set(), ordrar: 0, betalt: 0 });
     const b = barn.get(k);
     b.varianter.add(namn.trim());
     if (forälder) b.foraldrar.add(forälder);
-    if (order) b.ordrar++;
+    if (order) { b.ordrar++; if (BETALD.includes(order.status)) b.betalt += order.summa_ore; }
   };
   profiler.forEach(p => (p.barn || []).forEach(n => lagg(n, p.namn, false)));
-  ordrar.filter(b => b.status !== "avbruten").forEach(b => lagg(b.barn, b.profil?.namn, true));
+  ordrar.filter(b => !["avbruten", "utgangen"].includes(st(b))).forEach(b => lagg(b.barn, b.profil?.namn, b));
   const rader = [...barn.entries()].sort((a, b) => a[0].localeCompare(b[0], "sv")).map(([k, b]) => {
     const a = avstamning.find(x => x.namn_norm === k);
     const status = a ? a.status : "";
     return `<tr><td><b>${esc(b.namn)}</b>${b.varianter.size > 1 ? `<br><span class="hint">Även skrivet: ${esc([...b.varianter].filter(x => x !== b.namn).join(", "))}</span>` : ""}</td>
-      <td>${esc([...b.foraldrar].join(", "))}</td><td class="num">${b.ordrar}</td>
+      <td>${esc([...b.foraldrar].join(", "))}</td><td class="num">${b.ordrar}</td><td class="num">${kr(b.betalt)}</td>
       <td><select data-avst="${esc(k)}" aria-label="Avstämning ${esc(b.namn)}">
         <option value=""${!status ? " selected" : ""}>Ej kollat</option><option value="ok"${status === "ok" ? " selected" : ""}>Finns i klassen</option>
         <option value="oklart"${status === "oklart" ? " selected" : ""}>Oklart, maila</option></select></td>
       <td><input type="text" value="${esc(a?.anteckning || "")}" data-avstnot="${esc(k)}" placeholder="Anteckning" aria-label="Anteckning ${esc(b.namn)}"></td></tr>`;
   }).join("");
-  return `<p class="msg info">Barnnamnen som föräldrarna skrivit, ihopslagna när bara stora och små bokstäver eller mellanslag skiljer. Stäm av mot klasslistan. Det här syns bara för dig.</p>
-    <div class="block scroll"><table class="grid"><thead><tr><th>Barn</th><th>Föräldrar</th><th class="num">Ordrar</th><th>Avstämning</th><th>Anteckning</th></tr></thead>
-    <tbody>${rader || '<tr><td colspan="5" class="hint">Inga barn än.</td></tr>'}</tbody></table></div>`;
+  return `<p class="msg info">Barnnamnen som köparna skrivit, ihopslagna när bara stora och små bokstäver eller mellanslag skiljer. Stäm av mot klasslistan. Det här syns bara för dig.</p>
+    <div class="block scroll"><table class="grid"><thead><tr><th>Barn</th><th>Köpare</th><th class="num">Ordrar</th><th class="num">Sålt, betalt</th><th>Avstämning</th><th>Anteckning</th></tr></thead>
+    <tbody>${rader || '<tr><td colspan="6" class="hint">Inga barn än.</td></tr>'}</tbody></table></div>`;
 }
 
 // ---------------------------------------------------------------------------
@@ -241,12 +265,25 @@ view.addEventListener("click", async e => {
       if (el.dataset.s === "avbruten" && !bekraftat(el, "Säker?")) return;
       el.disabled = true;
       await api.admin.sattStatus(el.dataset.id, el.dataset.s);
+      // Framåt till betald eller skickad: mejla köparen (inte när man ångrar bakåt).
+      const framat = (el.dataset.s === "betald" && !BETALD.includes(b.status)) || (el.dataset.s === "skickad" && b.status === "betald");
+      const mejlat = framat ? await meddela(b, el.dataset.s) : "";
       await ladda(); render();
-      toast(`${b.ordernummer}: ${STATUS[el.dataset.s].text.toLowerCase()}.`);
+      toast(`${b.ordernummer}: ${STATUS[el.dataset.s].text.toLowerCase()}. ${mejlat}`);
+    } else if (a === "mejl") {
+      const b = ordrar.find(x => x.id === el.dataset.id);
+      el.disabled = true;
+      const mejlat = await meddela(b, el.dataset.typ);
+      await ladda(); render();
+      if (mejlat) toast(mejlat);
     } else if (a === "skickat") {
       el.disabled = true;
-      for (const id of el.dataset.ids.split(",")) await api.admin.sattStatus(id, "skickad");
-      await ladda(); render(); toast("Markerat som skickat.");
+      let n = 0;
+      for (const id of el.dataset.ids.split(",")) {
+        await api.admin.sattStatus(id, "skickad");
+        if (await meddela(ordrar.find(x => x.id === id), "skickad")) n++;
+      }
+      await ladda(); render(); toast(`Markerat som skickat. ${n} mejl skickade.`);
     } else if (a === "nyttmotiv") {
       const inp = view.querySelector(`[data-nyttmotiv="${CSS.escape(el.dataset.artikel)}"]`);
       const motiv = inp.value.trim();

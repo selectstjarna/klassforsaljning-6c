@@ -72,7 +72,7 @@ create table if not exists bestallning (
   ordernummer  text not null unique,
   user_id      uuid not null references profil(user_id),
   barn         text not null,
-  status       text not null default 'ny' check (status in ('ny', 'betald', 'skickad', 'avbruten')),
+  status       text not null default 'ny',
   summa_ore    int  not null check (summa_ore >= 0),
   rabatt_ore   int  not null default 0,
   skapad       timestamptz not null default now(),
@@ -81,6 +81,16 @@ create table if not exists bestallning (
   avbruten     timestamptz
 );
 create index if not exists bestallning_user_idx on bestallning(user_id);
+
+-- Betalflödet: ny (beställd) → anmald (köparen säger att den har swishat) → betald (Joel har
+-- stämt av) → skickad (till skolan) → mottagen (köparen har fått varorna). Eller avbruten.
+alter table bestallning add column if not exists anmald       timestamptz;
+alter table bestallning add column if not exists mottagen     timestamptz;
+alter table bestallning add column if not exists mejl_betald  timestamptz;  -- när mejlet om betalningen gick
+alter table bestallning add column if not exists mejl_skickad timestamptz;  -- när mejlet om leveransen gick
+alter table bestallning drop constraint if exists bestallning_status_check;
+alter table bestallning add constraint bestallning_status_check
+  check (status in ('ny', 'anmald', 'betald', 'skickad', 'mottagen', 'avbruten'));
 
 create table if not exists bestallning_rad (
   bestallning_id  uuid not null references bestallning(id) on delete cascade,
@@ -136,6 +146,14 @@ begin
   return kost[p_antal];
 end $$;
 
+-- Håller beställningen varor? En ny beställning reserverar i 60 minuter. Har köparen inte
+-- anmält betalningen till dess släpps varorna. (Samma tid står i web/js/ui.js, RESERVATION_MIN.)
+create or replace function reserverar(p_status text, p_skapad timestamptz) returns boolean
+language sql stable as $$
+  select p_status in ('anmald', 'betald', 'skickad', 'mottagen')
+      or (p_status = 'ny' and p_skapad > now() - interval '60 minutes');
+$$;
+
 -- Antal kvar per variant. Läsbar för alla, även den som inte är inloggad.
 create or replace function lager() returns table (variant_id text, kvar int)
 language sql stable security definer set search_path = public as $$
@@ -143,7 +161,7 @@ language sql stable security definer set search_path = public as $$
          (v.antal_totalt - coalesce((
             select sum(r.antal)
             from bestallning_rad r join bestallning b on b.id = r.bestallning_id
-            where r.variant_id = v.id and b.status <> 'avbruten'), 0))::int
+            where r.variant_id = v.id and reserverar(b.status, b.skapad)), 0))::int
   from variant v;
 $$;
 
@@ -183,7 +201,8 @@ begin
   insert into profil (user_id, namn, epost, barn)
     values (v_uid, trim(p_namn), coalesce(v_epost, ''), v_barn)
   on conflict (user_id) do update
-    set namn = excluded.namn, barn = excluded.barn,
+    set namn = excluded.namn,
+        barn = case when p_barn is null then profil.barn else excluded.barn end,
         epost = case when excluded.epost <> '' then excluded.epost else profil.epost end
   returning * into v_p;
   return v_p;
@@ -208,7 +227,7 @@ begin
     raise exception 'Fyll i ditt namn under Konto först.';
   end if;
   if coalesce(trim(p_barn), '') = '' then
-    raise exception 'Skriv vilket barn varorna ska skickas med.';
+    raise exception 'Skriv vilket barn du köper av.';
   end if;
 
   create temp table if not exists _rader (variant_id text primary key, antal int) on commit drop;
@@ -279,7 +298,7 @@ begin
   if not ar_admin() then
     if v_b.user_id is distinct from auth.uid() then raise exception 'Beställningen finns inte.'; end if;
     if v_b.status <> 'ny' then
-      raise exception 'Beställningen är redan betald. Hör av dig till Joel om du vill ändra den.';
+      raise exception 'Du har redan anmält betalningen. Hör av dig till Joel om du vill ändra beställningen.';
     end if;
   end if;
   if v_b.status = 'avbruten' then return v_b; end if;
@@ -287,34 +306,75 @@ begin
   return v_b;
 end $$;
 
--- Admin byter status. Går också att ångra, till exempel från betald tillbaka till ny.
+-- Låser varianterna i en beställning och kontrollerar att varorna finns, för en beställning
+-- som inte håller några varor just nu (avbruten eller med utgången reservation).
+create or replace function kontrollera_lager(p_id uuid, p_fel text) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  perform 1 from variant where id in (select variant_id from bestallning_rad where bestallning_id = p_id)
+    order by id for update;
+  if exists (
+    select 1 from bestallning_rad r join lager() l on l.variant_id = r.variant_id
+    where r.bestallning_id = p_id and l.kvar < r.antal) then
+    raise exception '%', p_fel;
+  end if;
+end $$;
+
+-- Köparen säger att den har swishat. Har reservationen gått ut går det bara om varorna finns kvar.
+create or replace function markera_betald(p_id uuid) returns bestallning
+language plpgsql security definer set search_path = public as $$
+declare
+  v_b bestallning;
+begin
+  select * into v_b from bestallning where id = p_id for update;
+  if not found or v_b.user_id is distinct from auth.uid() then raise exception 'Beställningen finns inte.'; end if;
+  if v_b.status in ('anmald', 'betald', 'skickad', 'mottagen') then return v_b; end if;
+  if v_b.status = 'avbruten' then raise exception 'Beställningen är avbruten. Hör av dig till Joel om du redan har swishat.'; end if;
+  if not reserverar(v_b.status, v_b.skapad) then
+    perform kontrollera_lager(p_id, 'Reservationen har gått ut och några av varorna hann ta slut. Hör av dig till Joel om du redan har swishat.');
+  end if;
+  update bestallning set status = 'anmald', anmald = now() where id = p_id returning * into v_b;
+  return v_b;
+end $$;
+
+-- Köparen bekräftar att varorna har kommit fram.
+create or replace function markera_mottagen(p_id uuid) returns bestallning
+language plpgsql security definer set search_path = public as $$
+declare
+  v_b bestallning;
+begin
+  select * into v_b from bestallning where id = p_id for update;
+  if not found or v_b.user_id is distinct from auth.uid() then raise exception 'Beställningen finns inte.'; end if;
+  if v_b.status = 'mottagen' then return v_b; end if;
+  if v_b.status <> 'skickad' then raise exception 'Varorna är inte skickade än.'; end if;
+  update bestallning set status = 'mottagen', mottagen = now() where id = p_id returning * into v_b;
+  return v_b;
+end $$;
+
+-- Admin byter status, framåt eller bakåt.
 create or replace function satt_status(p_id uuid, p_status text) returns bestallning
 language plpgsql security definer set search_path = public as $$
 declare
   v_b bestallning;
 begin
   if not ar_admin() then raise exception 'Bara admin kan ändra status.'; end if;
-  if p_status not in ('ny', 'betald', 'skickad', 'avbruten') then
+  if p_status not in ('ny', 'anmald', 'betald', 'skickad', 'mottagen', 'avbruten') then
     raise exception 'Okänd status: %', p_status;
   end if;
   select * into v_b from bestallning where id = p_id for update;
   if not found then raise exception 'Beställningen finns inte.'; end if;
 
-  if v_b.status = 'avbruten' and p_status <> 'avbruten' then
-    -- Återuppliva bara om varorna fortfarande finns.
-    perform 1 from variant where id in (select variant_id from bestallning_rad where bestallning_id = p_id)
-      order by id for update;
-    if exists (
-      select 1 from bestallning_rad r join lager() l on l.variant_id = r.variant_id
-      where r.bestallning_id = p_id and l.kvar < r.antal) then
-      raise exception 'Varorna i beställningen finns inte kvar i lager.';
-    end if;
+  -- Börjar beställningen hålla varor igen (efter avbrott eller utgången reservation)?
+  if not reserverar(v_b.status, v_b.skapad) and reserverar(p_status, v_b.skapad) then
+    perform kontrollera_lager(p_id, 'Varorna i beställningen finns inte kvar i lager.');
   end if;
 
   update bestallning set
     status   = p_status,
-    betald   = case when p_status in ('betald', 'skickad') then coalesce(betald, now()) end,
-    skickad  = case when p_status = 'skickad' then coalesce(skickad, now()) end,
+    anmald   = case when p_status = 'ny' then null else anmald end,
+    betald   = case when p_status in ('betald', 'skickad', 'mottagen') then coalesce(betald, now()) end,
+    skickad  = case when p_status in ('skickad', 'mottagen') then coalesce(skickad, now()) end,
+    mottagen = case when p_status = 'mottagen' then coalesce(mottagen, now()) end,
     avbruten = case when p_status = 'avbruten' then coalesce(avbruten, now()) end
   where id = p_id returning * into v_b;
   return v_b;
@@ -343,7 +403,8 @@ grant select, insert, update, delete on barn_avstamning to authenticated;
 revoke execute on all functions in schema public from public, anon;
 grant execute on function lager() to anon, authenticated;
 grant execute on function ar_admin(), gruppris(text, int), spara_profil(text, text[]),
-  lagg_bestallning(text, jsonb), avbryt_bestallning(uuid), satt_status(uuid, text)
+  lagg_bestallning(text, jsonb), avbryt_bestallning(uuid), satt_status(uuid, text),
+  markera_betald(uuid), markera_mottagen(uuid)
   to authenticated;
 
 do $$

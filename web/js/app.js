@@ -4,7 +4,7 @@
 // Allt sortiment, alla priser och allt lager kommer från katalogen (api.katalog()).
 import { skapaApi, DEMO, DEMOKOD } from "./api.js";
 import { prisaKorg, pristext, kostnader, styckpris } from "./pricing.js";
-import { esc, kr, datum, statusPill, bild, kortPlatshallare, varuText, toast, bekraftat } from "./ui.js";
+import { esc, kr, datum, statusPill, bild, kortPlatshallare, varuText, toast, bekraftat, utgangen, reservationSlut, RESERVATION_MIN } from "./ui.js";
 import { swishLank, swishQrSvg, swishMeddelande, snyggtNummer } from "./swish.js";
 import { CONFIG } from "./config.js";
 
@@ -19,7 +19,7 @@ let mina = [];            // den inloggades beställningar, för menyn och häls
 let korg = laddaKorg();   // { variantId: antal }
 let vyLage = lasVy();     // "bilder" eller "lista" på startsidan
 const login = { epost: "", skickad: false, fel: "", upptagen: false };
-let valtBarn = null, annatBarn = "", bestallFel = "", upptagen = false, nyssLagd = null;
+let valtBarn = null, bestallFel = "", upptagen = false, nyssLagd = null;
 let forraAntal = 0;
 
 function laddaKorg() { try { return JSON.parse(localStorage.getItem(KORG)) || {}; } catch (e) { return {}; } }
@@ -132,26 +132,33 @@ function gruppPris(r, kompakt) {
 // ---------------------------------------------------------------------------
 // Startsidan: hälsning, kort introduktion och sortimentet
 // ---------------------------------------------------------------------------
-const pagaende = () => mina.filter(b => b.status === "ny" || b.status === "betald");
+// Pågående: obetalda som fortfarande är reserverade, och allt som är på väg.
+const pagaende = () => mina.filter(b => (b.status === "ny" && !utgangen(b)) || ["anmald", "betald", "skickad"].includes(b.status));
+const klock = d => d.toLocaleTimeString("sv-SE", { hour: "2-digit", minute: "2-digit" });
 const forNamn = () => (profil?.namn || "").trim().split(/\s+/)[0] || "";
 
 function statusRad() {
   if (!session) return "";
   const namn = forNamn() ? " " + esc(forNamn()) : "";
-  const obet = mina.filter(b => b.status === "ny");
+  const obet = mina.filter(b => b.status === "ny" && !utgangen(b));
+  const anmalda = mina.filter(b => b.status === "anmald");
   const betalda = mina.filter(b => b.status === "betald");
+  const skickade = mina.filter(b => b.status === "skickad");
   const rader = [];
   let knapp = "";
   if (obet.length === 1) {
     const b = obet[0];
-    rader.push(`Order <b>${esc(b.ordernummer)}</b> på <b>${kr(b.summa_ore)}</b> väntar på betalning.`);
+    rader.push(`Order <b>${esc(b.ordernummer)}</b> på <b>${kr(b.summa_ore)}</b> väntar på betalning. Varorna är reserverade till ${klock(reservationSlut(b))}.`);
     knapp = `<a class="knapp primar" href="#/order/${esc(b.ordernummer)}">Betala med Swish</a>`;
   } else if (obet.length > 1) {
     rader.push(`${obet.length} beställningar väntar på betalning, <b>${kr(obet.reduce((s, b) => s + b.summa_ore, 0))}</b> totalt.`);
     knapp = `<a class="knapp primar" href="#/mina">Visa och betala</a>`;
   }
-  if (betalda.length) {
-    rader.push(`${betalda.length === 1 ? "En betald beställning packas" : betalda.length + " betalda beställningar packas"} och skickas med ${esc(lista([...new Set(betalda.map(b => b.barn))]))}.`);
+  if (anmalda.length) rader.push(`${anmalda.length === 1 ? `Din betalning för <b>${esc(anmalda[0].ordernummer)}</b> är anmäld` : `${anmalda.length} betalningar är anmälda`}. Du får ett mejl när den är avstämd.`);
+  if (betalda.length) rader.push(`${betalda.length === 1 ? "En betald beställning packas" : betalda.length + " betalda beställningar packas"} och skickas med ${esc(lista([...new Set(betalda.map(b => b.barn))]))} till skolan.`);
+  if (skickade.length) {
+    rader.push(`${skickade.length === 1 ? `Order <b>${esc(skickade[0].ordernummer)}</b> är skickad` : `${skickade.length} beställningar är skickade`} till skolan med ${esc(lista([...new Set(skickade.map(b => b.barn))]))}.`);
+    if (!knapp && skickade.length === 1) knapp = `<a class="knapp" href="#/order/${esc(skickade[0].ordernummer)}">Har du fått varorna?</a>`;
   }
   if (!rader.length) {
     return `<div class="statusrad"><p><b>Hej${namn}!</b> Du är inloggad.${mina.length ? ` <a href="#/mina">Mina beställningar</a>` : ""}</p></div>`;
@@ -175,7 +182,7 @@ function intro() {
     <ol class="sa-funkar">
       <li><span><b>Välj</b> <span>varor och motiv</span></span></li>
       <li><span><b>Beställ</b> <span>och betala med Swish</span></span></li>
-      <li><span><b>Få varorna</b> <span>med ditt barn</span></span></li>
+      <li><span><b>Få varorna</b> <span>via barnet i skolan</span></span></li>
     </ol></section>`;
 }
 
@@ -371,7 +378,7 @@ function stadaKorg() {
 // ---------------------------------------------------------------------------
 function ritaMeny(aktiv) {
   const n = antalIKorg(), p = pagaende().length;
-  const obetalda = mina.some(b => b.status === "ny");
+  const obetalda = mina.some(b => b.status === "ny" && !utgangen(b));
   const pris = n ? prisaKorg(katalog, korg) : null;
   const rakn = (x, varn) => x ? `<span class="rakn${varn ? " varn" : ""}">${x}</span>` : "";
   const cur = id => aktiv === id ? ' aria-current="page"' : "";
@@ -416,15 +423,11 @@ function loginHtml(rubrik, text) {
 }
 
 function profilHtml(rubrik, knapptext = "Spara") {
-  const barn = (profil?.barn || []).concat(profil?.barn?.length ? [] : [""]);
   return `<form class="form" data-form="profil">
     ${rubrik ? `<h2>${esc(rubrik)}</h2>` : ""}
     <label class="falt"><span>Ditt namn</span>
       <input id="namn" type="text" autocomplete="name" required placeholder="Förnamn Efternamn" value="${esc(profil?.namn || "")}"></label>
-    <div class="falt"><span>Ditt barn i klassen</span>
-      <div class="barnrader" id="barnrader">${barn.map(b => `<input type="text" data-barn value="${esc(b)}" placeholder="Förnamn Efternamn" aria-label="Barnets namn">`).join("")}</div>
-      <button class="lank" type="button" data-a="merbarn">+ Ett barn till</button>
-      <small class="hint">Varorna skickas med barnet. Är du släkt, skriv barnet du handlar via.</small></div>
+    <small class="hint">Föräldrar, släkt och vänner är välkomna att handla. I kassan väljer du vilket barn i klassen du köper av.</small>
     <button class="knapp primar bred" type="submit">${esc(knapptext)}</button></form>`;
 }
 
@@ -445,7 +448,7 @@ async function laddaMina() {
 // Kassan
 // ---------------------------------------------------------------------------
 function kassaSteg(aktivt) {
-  const steg = ["Logga in", "Välj barn", "Betala"];
+  const steg = ["Logga in", "Beställ", "Betala"];
   return `<ol class="kassasteg">${steg.map((s, i) => `<li class="${i < aktivt ? "klar" : i === aktivt ? "aktiv" : ""}"${i === aktivt ? ' aria-current="step"' : ""}><span class="nr">${i < aktivt ? IKON.bock : i + 1}</span>${s}</li>`).join("")}</ol>`;
 }
 
@@ -469,11 +472,13 @@ function korgTabell() {
   return { html: `<table class="tabell korgtabell" data-galleri>${html}</table>`, pris: p };
 }
 
+// Barnet man köpte av senast (beställningarna är sorterade med den nyaste först).
 function senasteBarn() {
-  const barn = profil?.barn || [];
-  const senaste = mina.find(b => barn.includes(b.barn));
-  return senaste ? senaste.barn : barn[0] ?? "";
+  return mina[0]?.barn || (profil?.barn || []).at(-1) || "";
 }
+
+// Förnamn med stor bokstav: "maj" → "Maj".
+const snyggtNamn = s => s.trim().replace(/\s+/g, " ").replace(/(^|[\s-])(\p{L})/gu, (m, f, b) => f + b.toUpperCase());
 
 function vyKassa() {
   stadaKorg();
@@ -488,21 +493,16 @@ function vyKassa() {
   else if (!profil) { aktivt = 0; steg = profilHtml("Vem är du?", "Fortsätt"); }
   else {
     aktivt = 1;
-    const barn = profil.barn || [];
     if (valtBarn == null) valtBarn = senasteBarn();
-    const annat = !barn.includes(valtBarn);
     steg = `<form class="form" data-form="bestall">
-      <h2>Vilket barn ska ta med varorna?</h2>
-      <fieldset class="barnval"><legend class="sr">Barn</legend>
-        ${barn.map(b => `<label class="val"><input type="radio" name="barn" value="${esc(b)}"${valtBarn === b ? " checked" : ""}><span>${esc(b)}</span></label>`).join("")}
-        <label class="val annat"><input type="radio" name="barn" value=""${annat ? " checked" : ""}><span>${barn.length ? "Ett annat barn" : "Barnets namn"}</span>
-          <input type="text" id="annat-barn" placeholder="Förnamn Efternamn" value="${esc(annatBarn)}" aria-label="Barnets namn"></label>
-      </fieldset>
-      <p class="hint">Varorna delas ut i skolan när betalningen har kommit in.</p>
+      <h2>Vilket barn i ${esc(CONFIG.klass)} köper du av?</h2>
+      <label class="falt"><span>Barnets förnamn</span>
+        <input type="text" id="barn-namn" autocomplete="off" autocapitalize="words" placeholder="Förnamn" value="${esc(valtBarn)}" required></label>
+      <p class="hint">Förnamnet räcker. Varorna skickas med barnet till skolan när betalningen har kommit in.</p>
       ${bestallFel ? `<p class="err fel">${esc(bestallFel)}</p>` : ""}
       ${!p.ok ? `<p class="err fel">Rätta varukorgen först.</p>` : ""}
       <button class="knapp primar stor bred" type="submit"${!p.ok || forMycket || upptagen ? " disabled" : ""}>Lägg beställning${p.ok ? ` · ${kr(p.summa)}` : ""}</button>
-      <p class="hint center">Sedan får du ett ordernummer och betalar med Swish.</p>
+      <p class="hint center">Sedan får du ett ordernummer och betalar med Swish. Varorna är reserverade i ${RESERVATION_MIN} minuter.</p>
       <p class="som">Beställer som <b>${esc(profil.namn)}</b>, ${esc(session.epost)}. <a href="#/konto">Ändra</a></p></form>`;
   }
   view.innerHTML = `<div class="kassa-topp"><h1 class="sidrubrik">Kassa</h1>${kassaSteg(aktivt)}</div>
@@ -531,10 +531,16 @@ async function vyOrder(nr) {
     return `<tr><td class="tumme-k">${a ? `<img src="${esc(bild(a, v))}" alt="" width="40" height="40">` : ""}</td>
       <td><span class="kt-namn">${a ? esc(a.namn) : "Okänd vara"}</span>${v?.motiv ? `<span class="kt-var">${esc(v.motiv)}</span>` : ""}</td><td class="num">${r.antal} st</td></tr>`;
   }).join("");
+  const ute = utgangen(b), slut = klock(reservationSlut(b));
   const status = {
-    ny: `När betalningen har kommit in skickas varorna med <b>${esc(b.barn)}</b>.`,
-    betald: `Betald ${datum(b.betald)}. Varorna packas och skickas med <b>${esc(b.barn)}</b>.`,
-    skickad: `Skickad med <b>${esc(b.barn)}</b> ${datum(b.skickad)}.`,
+    ny: (ute
+      ? `Reservationen gick ut ${slut}. Har du redan swishat, tryck ändå på <b>Jag har betalat</b>. Finns varorna kvar går det bra.`
+      : `Varorna är reserverade till <b>${slut}</b>. Swisha och tryck sedan på <b>Jag har betalat</b>.`)
+      + ` När betalningen är avstämd skickas varorna med <b>${esc(b.barn)}</b> till skolan.`,
+    anmald: `Du anmälde betalningen ${datum(b.anmald)}. Joel stämmer av Swish och mejlar dig när den är mottagen. Varorna skickas sedan med <b>${esc(b.barn)}</b> till skolan.`,
+    betald: `Betalningen är mottagen. Varorna packas och skickas med <b>${esc(b.barn)}</b> till skolan.`,
+    skickad: `Skickad med <b>${esc(b.barn)}</b> till skolan ${datum(b.skickad)}.`,
+    mottagen: `Varorna är mottagna. Tack för att du handlade!`,
     avbruten: `Beställningen är avbruten.`,
   }[b.status];
   const tack = nyssLagd === b.ordernummer && b.status === "ny";
@@ -547,17 +553,21 @@ async function vyOrder(nr) {
         <p class="belopp">${kr(b.summa_ore)}</p>
         <dl class="swishdata"><dt>Swish till</dt><dd>${esc(snyggtNummer(CONFIG.swishNummer) || "–")}${CONFIG.swishNamn ? ` · ${esc(CONFIG.swishNamn)}` : ""}</dd>
           <dt>Meddelande</dt><dd>${esc(swishMeddelande(b.ordernummer))}</dd></dl>
-        <a class="knapp primar stor bred swishknapp" href="${esc(lank)}">Öppna Swish</a>
+        <a class="knapp primar stor bred swishknapp" href="${esc(lank)}">1. Öppna Swish</a>
         <p class="hint">Belopp och meddelande är redan ifyllda. Godkänn med BankID. Swishar du på annat sätt, skriv <b>${esc(b.ordernummer)}</b> i meddelandet.</p>
+        <button class="knapp stor bred" type="button" data-a="anmal" data-id="${esc(b.id)}">2. Jag har betalat</button>
       </div>
       <div class="betala-qr"><div class="qr">${swishQrSvg(b.ordernummer, b.summa_ore)}</div>
         <p class="hint"><span class="bara-dator">Skanna med Swish-appen i mobilen.</span><span class="bara-mobil">Betalar du från en annan telefon? Skanna koden.</span></p></div>
       ${!CONFIG.swishNummer ? `<p class="fel">Swish-numret är inte inställt än. Koden är bara ett exempel.</p>` : ""}
     </section>`;
+  } else if (b.status === "skickad") {
+    betala = `<section class="box mottaget"><p>Har du fått varorna? Tryck gärna här, så vet vi att allt kom fram.</p>
+      <button class="knapp primar bred" type="button" data-a="mottagen" data-id="${esc(b.id)}">Jag har fått varorna</button></section>`;
   }
   view.innerHTML = `${b.status === "ny" ? `<div class="kassa-topp">${tack ? '<p class="tack">' + IKON.bock + " Tack! Beställningen är lagd.</p>" : ""}${kassaSteg(2)}</div>` : ""}
     <div class="order">
-      <div class="order-huvud"><h2 class="ordernr">Order ${esc(b.ordernummer)}</h2>${statusPill(b.status)}<span class="hint">Lagd ${datum(b.skapad)}</span></div>
+      <div class="order-huvud"><h2 class="ordernr">Order ${esc(b.ordernummer)}</h2>${statusPill(b)}<span class="hint">Lagd ${datum(b.skapad)}</span></div>
       <p class="order-status">${status}</p>
       <div class="order-grid">
         ${betala}
@@ -582,8 +592,9 @@ async function vyMina() {
       <td class="o-nr"><a href="#/order/${esc(b.ordernummer)}"><b>${esc(b.ordernummer)}</b></a></td>
       <td class="o-dat">${datum(b.skapad)}</td><td class="o-barn">${esc(b.barn)}</td>
       <td class="o-varor">${esc(varuText(katalog, b.bestallning_rad))}</td>
-      <td class="num o-sum">${kr(b.summa_ore)}</td><td class="o-st">${statusPill(b.status)}</td>
-      <td class="o-knapp">${b.status === "ny" ? `<a class="knapp primar liten" href="#/order/${esc(b.ordernummer)}">Betala</a>` : ""}</td></tr>`).join("")}
+      <td class="num o-sum">${kr(b.summa_ore)}</td><td class="o-st">${statusPill(b)}</td>
+      <td class="o-knapp">${b.status === "ny" ? `<a class="knapp${utgangen(b) ? "" : " primar"} liten" href="#/order/${esc(b.ordernummer)}">Betala</a>`
+        : b.status === "skickad" ? `<a class="knapp liten" href="#/order/${esc(b.ordernummer)}">Fått varorna?</a>` : ""}</td></tr>`).join("")}
     </tbody></table>`;
 }
 
@@ -673,25 +684,26 @@ document.addEventListener("click", async e => {
   else if (a === "bort") andraAntal(id, 0);
   else if (a === "bytepost") { login.skickad = false; login.fel = ""; render(); }
   else if (a === "nykod") { await skickaKod(); }
-  else if (a === "merbarn") {
-    const i = document.createElement("input");
-    Object.assign(i, { type: "text", placeholder: "Förnamn Efternamn" });
-    i.dataset.barn = "";
-    i.setAttribute("aria-label", "Barnets namn");
-    document.getElementById("barnrader").append(i);
-    i.focus();
-  } else if (a === "loggaut") { await api.loggaUt(); await laddaSession(); login.skickad = false; location.hash = "#/"; render(); }
+  else if (a === "loggaut") { await api.loggaUt(); await laddaSession(); login.skickad = false; location.hash = "#/"; render(); }
   else if (a === "avbryt") {
     if (!bekraftat(el, "Tryck igen för att avbryta")) return;
     try { await api.avbryt(id); await Promise.all([uppdateraKatalog(), laddaMina()]); toast("Beställningen är avbruten."); render(); }
     catch (err) { toast(err.message, true); }
+  }
+  else if (a === "anmal" || a === "mottagen") {
+    el.disabled = true;
+    try {
+      await (a === "anmal" ? api.markeraBetald(id) : api.markeraMottagen(id));
+      await Promise.all([uppdateraKatalog(), laddaMina()]);
+      toast(a === "anmal" ? "Tack! Joel stämmer av betalningen." : "Tack! Skönt att allt kom fram.");
+      render();
+    } catch (err) { el.disabled = false; toast(err.message, true); }
   }
 });
 
 view.addEventListener("change", e => {
   const t = e.target;
   if (t.dataset.antal) andraAntal(t.dataset.antal, parseInt(t.value, 10));
-  if (t.name === "barn") { valtBarn = t.value; if (t.value === "") document.getElementById("annat-barn")?.focus(); }
 });
 view.addEventListener("keydown", e => {
   // Enter i ett antalsfält sparar, som i ett kalkylark.
@@ -699,11 +711,7 @@ view.addEventListener("keydown", e => {
 });
 view.addEventListener("focusin", e => { if (e.target.dataset?.antal) e.target.select(); });
 view.addEventListener("input", e => {
-  if (e.target.id === "annat-barn") {
-    annatBarn = e.target.value;
-    const r = view.querySelector('input[name="barn"][value=""]');
-    if (r && !r.checked) { r.checked = true; valtBarn = ""; }
-  }
+  if (e.target.id === "barn-namn") valtBarn = e.target.value;
 });
 // Datorn: huvudbilden visar motivet man pekar på i tabellen.
 view.addEventListener("mouseover", e => {
@@ -745,21 +753,21 @@ view.addEventListener("submit", async e => {
     render();
   } else if (f === "profil") {
     const namn = document.getElementById("namn").value;
-    const barn = [...view.querySelectorAll("[data-barn]")].map(i => i.value);
     try {
       const forsta = !profil;
-      profil = await api.sparaProfil(namn, barn); toast("Sparat."); valtBarn = null;
+      profil = await api.sparaProfil(namn, null); toast("Sparat."); valtBarn = null;
       if (forsta && tolka()[0] === "konto") gaVidare(); else render();
     } catch (err) { toast(err.message, true); }
   } else if (f === "bestall") {
-    const barn = (valtBarn || annatBarn).trim();
+    const barn = snyggtNamn(document.getElementById("barn-namn")?.value || valtBarn || "");
+    valtBarn = barn;
     bestallFel = "";
-    if (!barn) { bestallFel = "Skriv vilket barn varorna ska skickas med."; render(); return; }
+    if (!barn) { bestallFel = "Skriv förnamnet på barnet du köper av."; render(); return; }
     upptagen = true; render();
     try {
       const rader = Object.entries(korg).map(([variant_id, antal]) => ({ variant_id, antal }));
       const b = await api.bestall(barn, rader);
-      korg = {}; sparaKorg(); annatBarn = ""; valtBarn = null; nyssLagd = b.ordernummer;
+      korg = {}; sparaKorg(); valtBarn = null; nyssLagd = b.ordernummer;
       profil = await api.profil();
       await Promise.all([uppdateraKatalog(), laddaMina()]);
       location.hash = "#/order/" + b.ordernummer;
