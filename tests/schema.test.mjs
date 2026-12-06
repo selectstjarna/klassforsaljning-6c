@@ -28,7 +28,7 @@ ok(true, "schemat kördes två gånger");
   ok((await q("select sum(antal_totalt)::int n from variant where artikel_id like 'coasters%'")).n === 103, "coasters enligt inventeringen: 103");
   ok((await q("select sum(antal_totalt)::int n from variant where artikel_id='band'")).n === 13, "13 luciaband");
   ok((await q("select bild from prisgrupp where id = 'hangen'")).bild === "img/hangen-jamforelse.jpg", "jämförelsebild på hängena");
-  ok((await q("select count(*)::int n from variant where bild is not null")).n === 10, "tio varianter har foto");
+  ok((await q("select count(*)::int n from variant where bild is not null")).n === 26, "26 varianter har foto");
   // Resten av testerna räknar med 100 av allt.
   await db.exec("update variant set antal_totalt = 100");
 }

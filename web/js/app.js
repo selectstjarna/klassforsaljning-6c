@@ -157,7 +157,8 @@ function ovrigt(artiklar) {
 // Startsidan: en introduktion och ett kort per artikel. Korten leder ner till beställningen.
 function landning(artiklar) {
   const kort = artiklar.map(a => {
-    const foto = a.bild || synligaVarianter(a).find(v => v.bild)?.bild;
+    // Kortets bild: artikelns egen, annars första motivet som har foto och finns kvar.
+    const foto = a.bild || (synligaVarianter(a).find(v => v.bild && kvar(v.id)) || synligaVarianter(a).find(v => v.bild))?.bild;
     const nivaer = katalog.nivaer.filter(n => n.prisgrupp === a.prisgrupp);
     const kvarTot = synligaVarianter(a).reduce((n, v) => n + kvar(v.id), 0);
     const motiv = synligaVarianter(a).filter(v => v.motiv && kvar(v.id)).length;

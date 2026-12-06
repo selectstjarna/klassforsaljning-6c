@@ -13,7 +13,7 @@ const MOTIV = [
 
 export function startKatalog() {
   const grupper = [
-    { id: "hangen", namn: "Hängen", bild: "img/hangen-jamforelse.jpg", bildtext: "Mörka (MDF) till vänster, ljusa (björkplywood) till höger." },
+    { id: "hangen", namn: "Hängen", bild: "img/hangen-jamforelse.jpg", bildtext: "Ljusa (björkplywood) till vänster, mörka (MDF) till höger." },
     { id: "coasters", namn: "Glasunderlägg" },
     { id: "kakformar", namn: "Kakformar" },
     { id: "etiketter", namn: "Etiketter" },
@@ -45,8 +45,24 @@ export function startKatalog() {
   ];
   // Foton per motiv. Samma lista finns i schema.sql.
   const FOTON = {
+    "ljusa-stadsbiblioteket": "img/ljusa-stadsbiblioteket.jpg",
+    "ljusa-norra-tornen": "img/ljusa-norra-tornen.jpg",
+    "ljusa-sven-harrys": "img/ljusa-sven-harrys.jpg",
     "ljusa-bonniers-konsthall": "img/ljusa-bonniers-konsthall.jpg",
+    "ljusa-matteuskyrkan": "img/ljusa-matteuskyrkan.jpg",
+    "ljusa-gustav-vasa-kyrka": "img/ljusa-gustav-vasa-kyrka.jpg",
+    "ljusa-karlbergs-slott": "img/ljusa-karlbergs-slott.jpg",
+    "ljusa-koppartalten": "img/ljusa-koppartalten.jpg",
+    "ljusa-t-banan": "img/ljusa-t-banan.jpg",
+    "morka-stadsbiblioteket": "img/morka-stadsbiblioteket.jpg",
+    "morka-norra-tornen": "img/morka-norra-tornen.jpg",
+    "morka-sven-harrys": "img/morka-sven-harrys.jpg",
     "morka-bonniers-konsthall": "img/morka-bonniers-konsthall.jpg",
+    "morka-matteuskyrkan": "img/morka-matteuskyrkan.jpg",
+    "morka-gustav-vasa-kyrka": "img/morka-gustav-vasa-kyrka.jpg",
+    "morka-karlbergs-slott": "img/morka-karlbergs-slott.jpg",
+    "morka-koppartalten": "img/morka-koppartalten.jpg",
+    "morka-t-banan": "img/morka-t-banan.jpg",
     "coasters-runda-karlbergs-slott": "img/coasters-runda-karlbergs-slott.jpg",
     "coasters-runda-koppartalten": "img/coasters-runda-koppartalten.jpg",
     "coasters-runda-sven-harrys": "img/coasters-runda-sven-harrys.jpg",

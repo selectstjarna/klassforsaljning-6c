@@ -382,7 +382,7 @@ create policy bara_admin on barn_avstamning for all to authenticated
 -- ---------------------------------------------------------------------------
 
 insert into prisgrupp (id, namn, bild, bildtext) values
-  ('hangen',    'Hängen', 'img/hangen-jamforelse.jpg', 'Mörka (MDF) till vänster, ljusa (björkplywood) till höger.')
+  ('hangen',    'Hängen', 'img/hangen-jamforelse.jpg', 'Ljusa (björkplywood) till vänster, mörka (MDF) till höger.')
 on conflict (id) do nothing;
 
 insert into prisgrupp (id, namn) values
@@ -480,11 +480,28 @@ select l.artikel || '-' || m.nyckel, l.artikel, m.namn, l.antal, m.nr
 from lager l join motiv m on m.nyckel = l.nyckel
 on conflict (id) do nothing;
 
--- Foton per motiv. Fler fylls i allteftersom de finns.
+-- Foton per motiv. De mörka hängena av Stadsbiblioteket och Koppartälten är framräknade
+-- från de ljusa (de mörka är slutsålda), så att alla bilder ser likadana ut.
 update variant set bild = f.bild
 from (values
+  ('ljusa-stadsbiblioteket', 'img/ljusa-stadsbiblioteket.jpg'),
+  ('ljusa-norra-tornen', 'img/ljusa-norra-tornen.jpg'),
+  ('ljusa-sven-harrys', 'img/ljusa-sven-harrys.jpg'),
   ('ljusa-bonniers-konsthall', 'img/ljusa-bonniers-konsthall.jpg'),
+  ('ljusa-matteuskyrkan', 'img/ljusa-matteuskyrkan.jpg'),
+  ('ljusa-gustav-vasa-kyrka', 'img/ljusa-gustav-vasa-kyrka.jpg'),
+  ('ljusa-karlbergs-slott', 'img/ljusa-karlbergs-slott.jpg'),
+  ('ljusa-koppartalten', 'img/ljusa-koppartalten.jpg'),
+  ('ljusa-t-banan', 'img/ljusa-t-banan.jpg'),
+  ('morka-stadsbiblioteket', 'img/morka-stadsbiblioteket.jpg'),
+  ('morka-norra-tornen', 'img/morka-norra-tornen.jpg'),
+  ('morka-sven-harrys', 'img/morka-sven-harrys.jpg'),
   ('morka-bonniers-konsthall', 'img/morka-bonniers-konsthall.jpg'),
+  ('morka-matteuskyrkan', 'img/morka-matteuskyrkan.jpg'),
+  ('morka-gustav-vasa-kyrka', 'img/morka-gustav-vasa-kyrka.jpg'),
+  ('morka-karlbergs-slott', 'img/morka-karlbergs-slott.jpg'),
+  ('morka-koppartalten', 'img/morka-koppartalten.jpg'),
+  ('morka-t-banan', 'img/morka-t-banan.jpg'),
   ('coasters-runda-karlbergs-slott', 'img/coasters-runda-karlbergs-slott.jpg'),
   ('coasters-runda-koppartalten', 'img/coasters-runda-koppartalten.jpg'),
   ('coasters-runda-sven-harrys', 'img/coasters-runda-sven-harrys.jpg')
