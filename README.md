@@ -35,7 +35,7 @@ Skapa ett eget Gmail-konto för försäljningen, slå på tvåstegsverifiering o
 
 ### 3. Webbsidan
 
-Koppla repot till Netlify (eller Cloudflare Pages). Ingen byggkommando behövs, publiceringsmappen är `web` (står redan i `netlify.toml`). Sidan publiceras om varje gång något pushas till `main`.
+Koppla repot till Netlify (eller Cloudflare Pages). Netlifys gratisplan bygger inte privata repon som ägs av en organisation, så repot är publikt. Där finns inga hemligheter: adressen och den publika nyckeln i `config.js` syns ändå på sidan. Inget byggkommando behövs, publiceringsmappen är `web` (står redan i `netlify.toml`). Sidan publiceras om varje gång något pushas till `main`.
 
 Lägg sedan sidans adress under **Authentication → URL Configuration → Site URL** i Supabase.
 
