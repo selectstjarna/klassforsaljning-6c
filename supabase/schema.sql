@@ -382,7 +382,7 @@ insert into prisgrupp (id, namn) values
   ('kakformar', 'Kakformar'),
   ('etiketter', 'Etiketter'),
   ('stjarnor',  'Julstjärnor'),
-  ('elefant',   'Elefantstjärnor'),
+  ('elefant',   'Stjärnhängen med elefant'),
   ('band',      'Luciaband och hårband')
 on conflict (id) do nothing;
 
@@ -406,7 +406,7 @@ insert into artikel (id, namn, beskrivning, prisgrupp, sortering, synlig, matris
   ('kakformar',      'Kakformar',                'Pepparkaksform med stämpel och utstickare.',            'kakformar', 40, true, true),
   ('etiketter',      'Etiketter, 10-pack',       '10 paketetiketter med blandade Vasastansmotiv.',        'etiketter', 50, true, false),
   ('julstjarna',     'Julstjärna',               'Flätad stjärna av jute med snöre att hänga upp den i.', 'stjarnor',  60, true, false),
-  ('elefantstjarna', 'Elefantstjärna',           'Röd pappersstjärna med vit elefant och rött band, i cellofanpåse.', 'elefant', 65, true, false),
+  ('elefantstjarna', 'Stjärnhänge med elefant',  'Röd pappersstjärna med vit elefant och rött band att hänga upp den i, i cellofanpåse.', 'elefant', 65, true, false),
   ('band',           'Luciaband / hårband',      'Rött sidenband att ha som luciaband eller hårband.',    'band',      70, true, false)
 on conflict (id) do nothing;
 
@@ -479,6 +479,6 @@ insert into variant (id, artikel_id, motiv, antal_totalt, sortering, bild) value
   ('julstjarna-sackvav',    'julstjarna',     'Säckväv',     2, 1, 'img/julstjarna-sackvav.jpg'),
   ('julstjarna-sadelgjord', 'julstjarna',     'Sadelgjord',  2, 2, 'img/julstjarna-sadelgjord.jpg'),
   ('elefantstjarna',        'elefantstjarna', '',            5, 1, 'img/elefantstjarna.jpg'),
-  ('band-smalt',            'band',           'Smalt',       7, 1, 'img/band-smalt.jpg'),
-  ('band-brett',            'band',           'Brett',       6, 2, 'img/band-brett.jpg')
+  ('band-smalt',            'band',           '4 cm brett, 2 m långt',    7, 1, 'img/band-smalt.jpg'),
+  ('band-brett',            'band',           '6 cm brett, 2,5 m långt',  6, 2, 'img/band-brett.jpg')
 on conflict (id) do nothing;

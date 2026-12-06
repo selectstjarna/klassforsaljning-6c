@@ -18,7 +18,7 @@ export function startKatalog() {
     { id: "kakformar", matris: true, namn: "Kakformar" },
     { id: "etiketter", namn: "Etiketter" },
     { id: "stjarnor", namn: "Julstjärnor" },
-    { id: "elefant", namn: "Elefantstjärnor" },
+    { id: "elefant", namn: "Stjärnhängen med elefant" },
     { id: "band", namn: "Luciaband och hårband" },
   ];
   const nivaer = [
@@ -40,7 +40,7 @@ export function startKatalog() {
     { id: "kakformar", matris: true, namn: "Kakformar", beskrivning: "Pepparkaksform med stämpel och utstickare.", prisgrupp: "kakformar", sortering: 40, synlig: true, bild: null },
     { id: "etiketter", namn: "Etiketter, 10-pack", beskrivning: "10 paketetiketter med blandade Vasastansmotiv.", prisgrupp: "etiketter", sortering: 50, synlig: true, bild: null },
     { id: "julstjarna", namn: "Julstjärna", beskrivning: "Flätad stjärna av jute med snöre att hänga upp den i.", prisgrupp: "stjarnor", sortering: 60, synlig: true, bild: null },
-    { id: "elefantstjarna", namn: "Elefantstjärna", beskrivning: "Röd pappersstjärna med vit elefant och rött band, i cellofanpåse.", prisgrupp: "elefant", sortering: 65, synlig: true, bild: null },
+    { id: "elefantstjarna", namn: "Stjärnhänge med elefant", beskrivning: "Röd pappersstjärna med vit elefant och rött band att hänga upp den i, i cellofanpåse.", prisgrupp: "elefant", sortering: 65, synlig: true, bild: null },
     { id: "band", namn: "Luciaband / hårband", beskrivning: "Rött sidenband att ha som luciaband eller hårband.", prisgrupp: "band", sortering: 70, synlig: true, bild: null },
   ];
   // Lagret enligt inventeringen 6 december.
@@ -99,8 +99,8 @@ export function startKatalog() {
     ["julstjarna-sackvav", "julstjarna", "Säckväv", 2, "img/julstjarna-sackvav.jpg"],
     ["julstjarna-sadelgjord", "julstjarna", "Sadelgjord", 2, "img/julstjarna-sadelgjord.jpg"],
     ["elefantstjarna", "elefantstjarna", "", 5, "img/elefantstjarna.jpg"],
-    ["band-smalt", "band", "Smalt", 7, "img/band-smalt.jpg"],
-    ["band-brett", "band", "Brett", 6, "img/band-brett.jpg"],
+    ["band-smalt", "band", "4 cm brett, 2 m långt", 7, "img/band-smalt.jpg"],
+    ["band-brett", "band", "6 cm brett, 2,5 m långt", 6, "img/band-brett.jpg"],
   ];
   ovrigt.forEach(([id, artikel_id, motiv, antal_totalt, bild], i) =>
     varianter.push({ id, artikel_id, motiv, antal_totalt, sortering: i + 1, synlig: true, bild }));
