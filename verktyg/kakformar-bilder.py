@@ -15,7 +15,7 @@ def gor(fil, nyckel, rot=0):
     kant = np.concatenate([a[:40].reshape(-1, 3), a[-40:].reshape(-1, 3), a[:, :40].reshape(-1, 3), a[:, -40:].reshape(-1, 3)])
     a = np.clip(a * (PAPPER / np.median(kant, axis=0)), 0, 255)
     # Stämpeln är svart: allt som är mycket mörkare än pappret.
-    mask = a.sum(-1) < PAPPER.sum() * 0.45
+    mask = a.sum(-1) < PAPPER.sum() * 0.30
     mask = ndimage.binary_fill_holes(ndimage.binary_closing(ndimage.binary_opening(mask, iterations=2), iterations=4))
     lab, n = ndimage.label(mask)
     storst = np.argmax(ndimage.sum(mask, lab, range(1, n + 1))) + 1

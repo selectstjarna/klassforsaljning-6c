@@ -411,7 +411,7 @@ insert into artikel (id, namn, beskrivning, prisgrupp, sortering, synlig, matris
   ('morka',          'Mörka hängen',             'Julgranshängen i MDF med Vasastansmotiv.',              'hangen',    20, true, true),
   ('coasters-runda', 'Runda glasunderlägg',      'Runda glasunderlägg i plywood med graverat motiv.',     'coasters',  30, true, true),
   ('coasters-tak',   'Takformade glasunderlägg', 'Takformade glasunderlägg i plywood med graverat motiv.', 'coasters', 35, true, true),
-  ('kakformar',      'Kakformar',                'Pepparkaksform med stämpel och utstickare.',            'kakformar', 40, true, true),
+  ('kakformar',      'Kakformar',                '3D-printad pepparkaksform i två delar: utstickaren skär ut kakan och stämpeln trycker in motivet.',            'kakformar', 40, true, true),
   ('etiketter',      'Etiketter, 10-pack',       '10 paketetiketter med blandade Vasastansmotiv.',        'etiketter', 50, true, false),
   ('julstjarna',     'Julstjärna',               'Flätad stjärna av jute med snöre att hänga upp den i.', 'stjarnor',  60, true, false),
   ('elefantstjarna', 'Stjärnhänge med elefant',  'Röd pappersstjärna med vit elefant och rött band att hänga upp den i, i cellofanpåse.', 'elefant', 65, true, false),
@@ -518,11 +518,21 @@ from (values
   ('coasters-tak-gustav-vasa-kyrka', 'img/coasters-tak-gustav-vasa-kyrka.jpg'),
   ('coasters-tak-karlbergs-slott', 'img/coasters-tak-karlbergs-slott.jpg'),
   ('coasters-tak-norra-tornen', 'img/coasters-tak-norra-tornen.jpg'),
+  ('kakformar-gustav-vasa-kyrka', 'img/kakformar-gustav-vasa-kyrka.jpg'),
+  ('kakformar-koppartalten', 'img/kakformar-koppartalten.jpg'),
+  ('kakformar-norra-tornen', 'img/kakformar-norra-tornen.jpg'),
+  ('kakformar-bonniers-konsthall', 'img/kakformar-bonniers-konsthall.jpg'),
+  ('kakformar-karlbergs-slott', 'img/kakformar-karlbergs-slott.jpg'),
+  ('kakformar-sven-harrys', 'img/kakformar-sven-harrys.jpg'),
   ('kakformar-matteuskyrkan', 'img/kakformar-matteuskyrkan.jpg'),
   ('coasters-tak-koppartalten', 'img/coasters-tak-koppartalten.jpg'),
   ('coasters-tak-t-banan', 'img/coasters-tak-t-banan.jpg')
 ) as f(id, bild)
 where variant.id = f.id and variant.bild is null;
+
+-- Gruppbild för kakformarna: stämpel och utstickare bredvid varandra.
+update prisgrupp set bild = 'img/kakformar-set.jpg', bildtext = 'Stämpel och utstickare, här S:t Matteus kyrka. Stämpeln är spegelvänd så att motivet blir rättvänt på kakan.'
+where id = 'kakformar' and bild is null;
 
 -- Etiketterna säljs som 10-pack med blandade motiv: 200 st blir 20 pack.
 -- Fördelningen av stjärnor (4) och band (13) mellan varianterna är preliminär.
