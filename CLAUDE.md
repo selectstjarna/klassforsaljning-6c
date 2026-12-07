@@ -30,7 +30,8 @@ till försäljningens egen Gmail.
 - Fråga Joel innan något ändras i produktionsdatabasen: ordrar, lager, priser, schema.
 - Före varje ändring i produktionsdatabasen ska det finnas en färsk backup: be Joel köra
   `python3 backup.py` i Dropbox-mappen *Julmarknad 2026/Databasbackup* och kontrollera att filen
-  kom (device_list_dir). Backupfiler hör aldrig hemma i repot.
+  kom (device_list_dir). Hämta filen med device_stage_files och kör
+  `npm run provaterstall -- <fil>`: den ska säga OK. Backupfiler hör aldrig hemma i repot.
 - Medan försäljningen pågår får migreringar i produktion bara lägga till (kolumner, tabeller,
   funktioner), aldrig ta bort eller döpa om.
 - Demodatan i `web/js/data.js` ska hållas i takt med startdatan i grundmigreringen.

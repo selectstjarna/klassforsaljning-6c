@@ -112,7 +112,11 @@ Första gången loggar man in med e-post och engångskod som admin. Inloggningen
 
 `verktyg/backup.sql` gör samma sak som en enda fråga, med admin-listan och hämtadressen också. Den kan köras i SQL Editor i Supabase.
 
-Ta en backup före varje ändring i produktion: publicering, migrering, lager eller rättning av ordrar. Att lägga tillbaka data görs med SQL utifrån filen.
+Ta en backup före varje ändring i produktion: publicering, migrering, lager eller rättning av ordrar.
+
+**Återställa:** `node verktyg/aterstall.mjs <fil.json> > aterstall.sql` gör SQL som tömmer tabellerna i filen och fyller dem med filens rader, i en transaktion (allt eller inget). Kör den i SQL Editor i Supabase. Tabeller som inte finns i filen rörs inte. Profilerna pekar på inloggningskontona; saknas ett konto avbryts allt.
+
+**Prova att backupen går att återställa:** `npm run provaterstall -- <fil.json>` bygger en tom databas med alla migreringar (PGlite, inget i Supabase), återställer filen två gånger, läser ut allt igen och jämför rad för rad. `npm test` gör samma prov med påhittade beställningar.
 
 **Medan försäljningen pågår** får migreringar i produktion bara lägga till: nya kolumner, tabeller och funktioner. Inget tas bort eller döps om förrän försäljningen är slut. Då klarar både den gamla och den nya sidan databasen under minuterna mellan migreringen och publiceringen.
 

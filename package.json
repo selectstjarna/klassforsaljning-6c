@@ -3,9 +3,10 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node tests/schema.test.mjs supabase/migrations",
+    "test": "node tests/schema.test.mjs supabase/migrations && node tests/aterstall.test.mjs",
     "serve": "python3 -m http.server 8765 --directory web",
-    "scenarier": "python3 tests/webb/kor.py"
+    "scenarier": "python3 tests/webb/kor.py",
+    "provaterstall": "node verktyg/provaterstall.mjs"
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.6.1"
