@@ -3,3 +3,6 @@ node_modules/
 tests/webb/resultat/
 __pycache__/
 forslag/*.png
+
+# Backuper av databasen innehåller köparnas namn och e-post
+julsaker-6c-*.json

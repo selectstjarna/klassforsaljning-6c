@@ -92,11 +92,29 @@ Varje ändring blir en ny fil i `supabase/migrations/` med datum och tid först 
 
 1. **Tester:** `npm test` och `python3 tests/webb/kor.py` går igenom lokalt, och GitHub Actions är grön för `utveckling`.
 2. **Testadressen:** det nya är provat där mot testdatabasen.
-3. **Databasen:** kör de migreringar som inte har körts i produktion (jämför `list_migrations` med mappen). Gör det strax före steg 5, eftersom den nuvarande sidan måste tåla den nya databasen en kort stund.
-4. **Edge-funktionen:** om `supabase/functions/` har ändrats, publicera den i produktionsprojektet.
-5. **Sidan:** slå ihop `utveckling` till `main` och pusha. Netlify publicerar på någon minut.
-6. **Kontroll:** öppna den riktiga adressen, kolla att versionen i sidfoten är den nya, logga in, lägg en beställning och se den på adminsidan.
-7. **Städa:** avbryt testbeställningen.
+3. **Backup:** Joel kör `python3 backup.py` i Dropbox-mappen *Julmarknad 2026/Databasbackup* (se *Backup* nedan). Kontrollera att en ny fil har kommit innan något körs i produktion.
+4. **Databasen:** kör de migreringar som inte har körts i produktion (jämför `list_migrations` med mappen). Gör det strax före steg 6, eftersom den nuvarande sidan måste tåla den nya databasen en kort stund.
+5. **Edge-funktionen:** om `supabase/functions/` har ändrats, publicera den i produktionsprojektet.
+6. **Sidan:** slå ihop `utveckling` till `main` och pusha. Netlify publicerar på någon minut.
+7. **Kontroll:** öppna den riktiga adressen, kolla att versionen i sidfoten är den nya, logga in, lägg en beställning och se den på adminsidan.
+8. **Städa:** avbryt testbeställningen.
+
+## Backup
+
+`verktyg/backup.py` sparar all data i databasen till en JSON-fil: artiklar, lager, priser, profiler, beställningar och avstämningen av barn. Joels exemplar ligger i Dropbox, *Julmarknad 2026/Databasbackup*, och filerna hamnar bredvid det. Dropbox ger en kopia utanför Supabase.
+
+```
+python3 backup.py          # den riktiga databasen
+python3 backup.py --test   # testdatabasen
+```
+
+Första gången loggar man in med e-post och engångskod som admin. Inloggningen sparas sedan i `~/.config/klassforsaljning-6c/`. Skriptet behöver inga hemligheter, bara de publika nycklarna, och läser det som admin får se. Filerna innehåller köparnas namn och e-post och ska aldrig in i repot (`.gitignore` stoppar `julsaker-6c-*.json`).
+
+`verktyg/backup.sql` gör samma sak som en enda fråga, med admin-listan och hämtadressen också. Den kan köras i SQL Editor i Supabase.
+
+Ta en backup före varje ändring i produktion: publicering, migrering, lager eller rättning av ordrar. Att lägga tillbaka data görs med SQL utifrån filen.
+
+**Medan försäljningen pågår** får migreringar i produktion bara lägga till: nya kolumner, tabeller och funktioner. Inget tas bort eller döps om förrän försäljningen är slut. Då klarar både den gamla och den nya sidan databasen under minuterna mellan migreringen och publiceringen.
 
 ## Att tänka på
 
