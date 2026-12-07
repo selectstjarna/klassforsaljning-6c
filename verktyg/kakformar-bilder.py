@@ -12,10 +12,10 @@ from bildstil import spara, PAPPER_IN as PAPPER
 UP = "/mnt/user-data/uploads/"
 UT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "web", "img") + "/"
 
-FOTON = [  # fil, motiv, vridning
-    ("e7552636", "bonniers-konsthall", 0), ("07c47fb2", "gustav-vasa-kyrka", 0), ("a81eec08", "karlbergs-slott", 0),
-    ("d744e887", "koppartalten", 0), ("748e1424", "matteuskyrkan", 0), ("d75775f0", "norra-tornen", 0),
-    ("1a1a76ab", "stadsbiblioteket", 90), ("c060f8c3", "sven-harrys", 0),
+FOTON = [  # fil, motiv, vridning (nya foton 7 december)
+    ("b4cb2add", "norra-tornen", 0), ("c57eaa42", "koppartalten", 0), ("48289323", "karlbergs-slott", 0),
+    ("a936027f", "matteuskyrkan", 0), ("3e3b38d4", "gustav-vasa-kyrka", 0), ("7def4833", "bonniers-konsthall", 0),
+    ("2a182c78", "sven-harrys", 0), ("c2234cd2", "stadsbiblioteket", 0),
 ]
 
 
@@ -37,7 +37,7 @@ def jamna_ljuset(a):
     return np.maximum(a / ljus * PAPPER, 0)
 
 
-def stampelmask(a, troskel=0.075, ring=2, hoger=10):
+def stampelmask(a, troskel=0.075, ring=2, hoger=10, krymp=0):
     """Stämpeln som mask. Den svarta plasten är tydligt mörkare än även den mörkaste skuggan
     på pappret (pappret får alltid lite ströljus), så en låg tröskel skiljer dem åt.
     Blanka partier i reliefen fylls i, och en smal ring runt kärnan tar med de ljusa kanterna."""
@@ -60,6 +60,9 @@ def stampelmask(a, troskel=0.075, ring=2, hoger=10):
     halvdisk = (x >= 0) & (x * x + y * y <= hoger * hoger)
     mork = lum < PAPPER.mean() * 0.30
     hard |= (ndimage.binary_dilation(hard, structure=halvdisk) | ndimage.binary_dilation(hard, iterations=ring)) & mork
+    # Med hög tröskel kommer en smal rand av skuggan med: krymp masken lite.
+    if krymp:
+        hard = ndimage.binary_erosion(hard, iterations=krymp)
     # Jämna ut konturen (bort med fransar) och kantutjämna.
     hard = ndimage.gaussian_filter(hard.astype(np.float32), 1.5) > 0.5
     alfa = ndimage.gaussian_filter(hard.astype(np.float32), 0.9)
@@ -83,9 +86,20 @@ def kvadrat(a, hard, marginal=1.18):
     return duk
 
 
+# Fotona från 7 december har jämnare ljus och mer blänk på plasten: högre tröskel.
+TROSKEL = 0.42
+
+
+def neutral(a):
+    """Plasten är svart: ta bort färgstick i de mörka partierna (pappret lämnas orört)."""
+    lum = a.mean(-1, keepdims=True)
+    vikt = np.clip((200 - lum) / 100, 0, 1)
+    return a + (lum - a) * vikt
+
+
 def gor(fil, nyckel, rot=0):
     ra = ladda(fil, rot)
-    a, hard = frilagg(jamna_ljuset(ra), ra)
+    a, hard = frilagg(neutral(jamna_ljuset(ra)), ra, troskel=TROSKEL, krymp=5)
     spara(kvadrat(a, hard), UT + f"kakformar-{nyckel}.jpg", vinjettstyrka=0.08)
 
 
