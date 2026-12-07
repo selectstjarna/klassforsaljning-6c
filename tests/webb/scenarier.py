@@ -43,13 +43,16 @@ def s01(t):
     t.logga_in("anna@exempel.se", via_meny=False)
     t.krav(t.page.locator('form[data-form="profil"]').count() == 1, "ny förälder får fylla i namn")
     t.bild("kassa-profil", hela=True)
-    t.kolla("Ditt barn" not in t.text() and t.page.locator("[data-barn]").count() == 0, "profilen frågar bara efter namnet")
+    t.kolla(t.page.locator("#namn").count() == 1 and t.page.locator("#profil-barn").count() == 1,
+            "profilen frågar efter köparens namn och barnets förnamn")
     t.fyll_profil("Anna Andersson")
+    t.kolla(t.page.locator('form[data-form="profil"]').count() == 1 and "Anna" not in t.meny(),
+            "det går inte att gå vidare utan barnets namn")
+    t.fyll_profil("Anna Andersson", ["maja"])
     t.kolla("Anna" in t.meny() and "Logga in" not in t.meny(), "menyn visar förnamnet")
     t.kolla(t.rakn("#/kassa") == 3, "varukorgen finns kvar efter inloggningen")
     t.kolla("Vilket barn i 6C köper du av" in t.text(), "kassan frågar vilket barn man köper av")
-    t.kolla(t.page.input_value("#barn-namn") == "", "ingen förvald barn för en ny köpare")
-    t.page.fill("#barn-namn", "maja")
+    t.kolla(t.page.input_value("#barn-namn") == "Maja", "barnet från profilen är förifyllt med stor bokstav")
     t.kolla("120 kr" in t.text(), "kassan visar 120 kr")
     t.bild("kassa-bestall", hela=True)
 
@@ -371,3 +374,30 @@ def s09(t):
     t.kolla(t.page.locator(".statusrad").count() == 0, "ingen hälsning efter utloggning")
     t.oppna("/mina")
     t.kolla(t.page.locator('form[data-form="epost"]').count() == 1, "Mina beställningar ber en logga in")
+
+
+@scenario("S15")
+def s15(t):
+    t.oppna("/")
+    t.logga_in("ny@exempel.se")
+    t.krav(t.page.locator('form[data-form="profil"]').count() == 1, "första inloggningen leder till sidan med namnen")
+    t.kolla("Välkommen" in t.text(), "sidan hälsar välkommen")
+    t.oppna("/mina")
+    t.kolla(t.page.locator('form[data-form="profil"]').count() == 1, "utan namn skickas man tillbaka till namnsidan")
+    t.bild("namnsida", hela=True)
+    t.fyll_profil("Nils Ny", ["nora"])
+    t.vanta(300)
+    t.kolla(t.page.locator('form[data-form="profil"]').count() == 0, "efter namnen går man vidare")
+    t.kolla(t.page.locator(".kort, .matris, [data-variant]").count() > 0 or "Sortiment" in t.text(), "man hamnar bland varorna")
+
+    t.logga_ut()
+    t.oppna("/")
+    t.logga_in("ny@exempel.se")
+    t.vanta(300)
+    t.kolla(t.page.locator('form[data-form="profil"]').count() == 0, "andra inloggningen går inte till namnsidan")
+    t.kolla(t.page.evaluate("location.hash") in ("#/", ""), f"andra inloggningen leder till varorna (hash {t.page.evaluate('location.hash')})")
+    t.bild("andra-inloggningen")
+
+    t.menylank("#/konto").click()
+    t.kolla(t.page.input_value("#profil-barn") == "Nora", "kontosidan visar barnet från profilen")
+

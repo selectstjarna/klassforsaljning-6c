@@ -15,6 +15,8 @@ const KORG = "klassforsaljning-6c-korg";
 const VY = "klassforsaljning-6c-vy";
 
 let api, katalog, session = null, profil = null, admin = false;
+// Sidan man var på när man skickades till kontosidan för att fylla i sitt namn.
+let efterProfil = null;
 let mina = [];            // den inloggades beställningar, för menyn och hälsningen
 let korg = laddaKorg();   // { variantId: antal }
 let vyLage = lasVy();     // "bilder" eller "lista" på startsidan
@@ -135,6 +137,10 @@ function gruppPris(r, kompakt) {
 // Pågående: obetalda som fortfarande är reserverade, och allt som är på väg.
 const pagaende = () => mina.filter(b => (b.status === "ny" && !utgangen(b)) || ["anmald", "betald", "skickad"].includes(b.status));
 const klock = d => d.toLocaleTimeString("sv-SE", { hour: "2-digit", minute: "2-digit" });
+// Barnet i profilen: det man oftast köper av. Föreslås i kassan.
+const profilBarn = () => (profil?.barn || [])[0] || "";
+// Både köparens namn och barnets förnamn måste vara ifyllda innan man kan beställa.
+const profilKlar = () => !!(profil && (profil.namn || "").trim() && profilBarn());
 const forNamn = () => (profil?.namn || "").trim().split(/\s+/)[0] || "";
 
 function statusRad() {
@@ -435,7 +441,9 @@ function profilHtml(rubrik, knapptext = "Spara") {
     ${rubrik ? `<h2>${esc(rubrik)}</h2>` : ""}
     <label class="falt"><span>Ditt namn</span>
       <input id="namn" type="text" autocomplete="name" required placeholder="Förnamn Efternamn" value="${esc(profil?.namn || "")}"></label>
-    <small class="hint">Föräldrar, släkt och vänner är välkomna att handla. I kassan väljer du vilket barn i klassen du köper av.</small>
+    <label class="falt"><span>Vilket barn i ${esc(CONFIG.klass)} köper du av?</span>
+      <input id="profil-barn" type="text" autocomplete="off" autocapitalize="words" required placeholder="Barnets förnamn" value="${esc(profilBarn())}"></label>
+    <small class="hint">Föräldrar, släkt och vänner är välkomna att handla. Förnamnet räcker. Varorna skickas med barnet till skolan, och du kan byta barn i kassan.</small>
     <button class="knapp primar bred" type="submit">${esc(knapptext)}</button></form>`;
 }
 
@@ -480,9 +488,9 @@ function korgTabell() {
   return { html: `<table class="tabell korgtabell" data-galleri>${html}</table>`, pris: p };
 }
 
-// Barnet man köpte av senast (beställningarna är sorterade med den nyaste först).
+// Förval i kassan: barnet i profilen, annars det man köpte av senast.
 function senasteBarn() {
-  return mina[0]?.barn || (profil?.barn || []).at(-1) || "";
+  return profilBarn() || mina[0]?.barn || "";
 }
 
 // Förnamn med stor bokstav: "maj" → "Maj".
@@ -498,7 +506,7 @@ function vyKassa() {
   const forMycket = Object.keys(korg).some(id => korg[id] > kvar(id));
   let steg, aktivt;
   if (!session) { aktivt = 0; steg = loginHtml("Logga in för att beställa", "Vi mejlar en engångskod. Varukorgen finns kvar när du har loggat in."); }
-  else if (!profil) { aktivt = 0; steg = profilHtml("Vem är du?", "Fortsätt"); }
+  else if (!profilKlar()) { aktivt = 0; steg = profilHtml("Vem är du?", "Fortsätt"); }
   else {
     aktivt = 1;
     if (valtBarn == null) valtBarn = senasteBarn();
@@ -610,7 +618,7 @@ async function vyMina() {
 function vyKonto() {
   if (!session) { view.innerHTML = `<div class="smal">${loginHtml("Logga in")}</div>`; return; }
   view.innerHTML = `<div class="smal">
-    <div class="box">${profilHtml(profil ? "Konto" : "Välkommen! Vem är du?", profil ? "Spara" : "Spara och fortsätt")}</div>
+    <div class="box">${profilHtml(profilKlar() ? "Konto" : "Välkommen! Vem är du?", profilKlar() ? "Spara" : "Spara och fortsätt")}</div>
     <div class="box konto-fot"><p><span class="hint">Inloggad som</span><br><b>${esc(session.epost)}</b></p>
       <button class="knapp" type="button" data-a="loggaut">Logga ut</button></div></div>`;
 }
@@ -662,6 +670,12 @@ const tolka = () => location.hash.replace(/^#\/?/, "").split("/");
 
 async function render() {
   const [route, arg] = tolka();
+  // Inloggad men namnen är inte ifyllda (till exempel första gången): fyll i dem först, sedan tillbaka.
+  if (session && !profilKlar() && route !== "konto") {
+    efterProfil = location.hash || "#/";
+    location.hash = "#/konto";
+    return;
+  }
   const aktiv = route === "order" ? "mina" : route === "vara" ? "" : route || "";
   document.body.dataset.vy = route || "start";
   try {
@@ -756,27 +770,36 @@ view.addEventListener("submit", async e => {
       login.skickad = false;
       await laddaSession();
       // Inloggad via menyn: till varorna (eller kassan), inte till kontosidan.
-      if (tolka()[0] === "konto" && profil) gaVidare();
+      if (tolka()[0] === "konto" && profilKlar()) gaVidare();
     } catch (err) { login.fel = err.message; }
     login.upptagen = false;
     render();
   } else if (f === "profil") {
     const namn = document.getElementById("namn").value;
+    const barn = snyggtNamn(document.getElementById("profil-barn").value);
+    if (!barn) { toast("Skriv förnamnet på barnet du köper av.", true); return; }
     try {
-      const forsta = !profil;
-      profil = await api.sparaProfil(namn, null); toast("Sparat."); valtBarn = null;
-      if (forsta && tolka()[0] === "konto") gaVidare(); else render();
+      const forsta = !profilKlar();
+      profil = await api.sparaProfil(namn, [barn]); toast("Sparat."); valtBarn = null;
+      if (forsta) {
+        // Tillbaka dit man var på väg, till exempel en order från mejlet. Annars till varorna eller kassan.
+        const mal = efterProfil; efterProfil = null;
+        if (mal && !["#/", "#/konto", "#/kassa"].includes(mal)) location.hash = mal; else gaVidare();
+      } else render();
     } catch (err) { toast(err.message, true); }
   } else if (f === "bestall") {
     const barn = snyggtNamn(document.getElementById("barn-namn")?.value || valtBarn || "");
     valtBarn = barn;
     bestallFel = "";
     if (!barn) { bestallFel = "Skriv förnamnet på barnet du köper av."; render(); return; }
+    if (!profilKlar()) { bestallFel = "Fyll i ditt namn och barnets förnamn först."; render(); return; }
     upptagen = true; render();
     try {
       const rader = Object.entries(korg).map(([variant_id, antal]) => ({ variant_id, antal }));
       const b = await api.bestall(barn, rader);
       korg = {}; sparaKorg(); valtBarn = null; nyssLagd = b.ordernummer;
+      // Köpte man av ett annat barn än i profilen blir det barnet förvalt nästa gång.
+      if (barn !== profilBarn()) await api.sparaProfil(profil.namn, [barn]);
       profil = await api.profil();
       await Promise.all([uppdateraKatalog(), laddaMina()]);
       location.hash = "#/order/" + b.ordernummer;

@@ -34,13 +34,15 @@ Resultatet hamnar i `tests/webb/resultat/`. Där finns `rapport.md` och skärmbi
 Steg
 1. Öppnar sidan utan att vara inloggad.
 2. Lägger tre hängen i varukorgen: två ljusa och ett mörkt.
-3. Går till kassan, loggar in med e-post och kod och fyller i sitt namn.
-4. Skriver förnamnet på barnet hen köper av, med liten bokstav, och lägger beställningen.
+3. Går till kassan, loggar in med e-post och kod.
+4. Försöker spara bara sitt eget namn, fyller sedan i förnamnet på barnet hen köper av, med liten bokstav.
+5. Lägger beställningen.
 
 Förväntat
 - Menyn visar **Logga in** innan inloggningen och köparens förnamn efteråt.
 - Varukorgsikonen i menyn visar antalet varor.
-- Profilen frågar bara efter köparens namn. Kassan frågar "Vilket barn i 6C köper du av?".
+- Profilen frågar efter köparens namn och barnets förnamn. Det går inte att gå vidare utan båda.
+- Kassan frågar "Vilket barn i 6C köper du av?" och har barnet från profilen ifyllt.
 - Varukorgen finns kvar efter inloggningen.
 - Barnets namn får stor bokstav.
 - Ordersidan visar ordernummer, QR-kod, knappen **Öppna Swish**, knappen **Jag har betalat** och hur länge varorna är reserverade. Swish-länken innehåller beloppet och ordernumret.
@@ -240,3 +242,20 @@ Steg
 
 Förväntat
 - …
+
+### S15 · Första och andra inloggningen
+- **Enheter:** dator, mobil
+- **Körs:** automatiskt
+
+Steg
+1. En ny köpare loggar in via menyn.
+2. Försöker gå till Mina beställningar utan att ha fyllt i namnen.
+3. Fyller i sitt namn och barnets förnamn.
+4. Loggar ut och loggar in igen.
+
+Förväntat
+- Första inloggningen leder till sidan där man skriver sitt namn och barnets förnamn.
+- Så länge namnen inte är ifyllda skickas man tillbaka dit.
+- Efter namnen, och vid nästa inloggning, hamnar man bland varorna.
+- Kontosidan visar barnet med stor bokstav.
+

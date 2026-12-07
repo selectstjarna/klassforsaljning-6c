@@ -176,10 +176,11 @@ class T:
             self.fyll_profil(namn, barn)
 
     def fyll_profil(self, namn, barn=()):
-        """Profilen har bara köparens namn. Barnet skrivs i kassan; barn[0] blir förval för bestall()."""
+        """Profilen har köparens namn och barnets förnamn (barn[0]). Barnet blir förval i kassan."""
         self.page.fill("#namn", namn)
         if barn:
             self.barn = barn[0]
+            self.page.fill("#profil-barn", barn[0])
         self.page.click('form[data-form="profil"] button[type="submit"]')
         self.vanta(400)
 
