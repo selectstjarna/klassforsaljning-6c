@@ -1,6 +1,7 @@
 # Gör produktbilderna på kakformarna (stämplarna) i web/img. Ändra UP om du kör om skriptet.
-# Stämpeln frilägges med skarp kant mot pappret: skuggan som stämpeln kastar på pappret
-# tas bort, men skuggorna i stämpelns relief blir kvar. Kräver numpy, pillow och scipy.
+# Bilderna bearbetas lätt (se lattbearbeta): träbordet och skuggan blir kvar som i fotot.
+# Masken nedan används bara för att beskära likadant runt varje form. Den äldre friläggningen
+# (frilagg) används fortfarande för setbilden. Kräver numpy, pillow och scipy.
 import os, sys
 from PIL import Image, ImageOps
 import numpy as np
@@ -90,17 +91,47 @@ def kvadrat(a, hard, marginal=1.18):
 TROSKEL = 0.42
 
 
-def neutral(a):
-    """Plasten är svart: ta bort färgstick i de mörka partierna (pappret lämnas orört)."""
+def bakgrund(a):
+    """Ljuset över bordet: formen och skuggan ersätts med träets mediankulör innan en stor oskärpa."""
+    lum = a.mean(-1)
+    ref = np.median(a[lum > np.percentile(lum, 40)], axis=0)
+    mork = ndimage.binary_dilation(lum < ref.mean() * 0.8, iterations=40)
+    p = a.copy()
+    p[mork] = ref
+    return np.stack([ndimage.gaussian_filter(p[..., c], 120) for c in range(3)], -1), ref
+
+
+def lattbearbeta(ra):
+    """Lätt bearbetning (vald 7 december): träbordet och skuggan blir kvar som i fotot.
+    1. Jämna ut ljuset mellan den mörka och den ljusa sidan, men behåll träets färg.
+    2. Ta bort det blå sticket i den svarta plasten.
+    3. Lyft de mörkaste partierna lite så att reliefen i plasten syns bättre."""
+    ljus, ref = bakgrund(ra)
+    a = ra * (ref / ljus)
+    r = ref.mean()
     lum = a.mean(-1, keepdims=True)
-    vikt = np.clip((200 - lum) / 100, 0, 1)
-    return a + (lum - a) * vikt
+    vikt = np.clip((0.7 * r - lum) / (0.35 * r), 0, 1)
+    a = a + (lum - a) * vikt
+    lum = a.mean(-1, keepdims=True)
+    lyft = np.clip(lum / (0.6 * r), 0, 1) ** 0.75 * (0.6 * r)
+    return np.where(lum < 0.6 * r, a * (lyft / np.maximum(lum, 1)), a)
 
 
 def gor(fil, nyckel, rot=0):
     ra = ladda(fil, rot)
-    a, hard = frilagg(neutral(jamna_ljuset(ra)), ra, troskel=TROSKEL, krymp=5)
-    spara(kvadrat(a, hard), UT + f"kakformar-{nyckel}.jpg", vinjettstyrka=0.08)
+    # Masken används bara för att beskära likadant runt formen; ingen friläggning.
+    hard, _ = stampelmask(jamna_ljuset(ra), troskel=TROSKEL, krymp=5)
+    a = lattbearbeta(ra)
+    ys, xs = np.nonzero(hard)
+    x0, x1, y0, y1 = xs.min(), xs.max(), ys.min(), ys.max()
+    h, w, _ = a.shape
+    # Lika stor marginal runt formen, men rutan får inte bli större än fotot (breda former får mindre marginal).
+    sida = min(int(max(x1 - x0, y1 - y0) * 1.18), h, w)
+    sx0, sy0 = (x0 + x1) // 2 - sida // 2, (y0 + y1) // 2 - sida // 2
+    sx0 = min(max(sx0, 0), w - sida); sy0 = min(max(sy0, 0), h - sida)  # håll rutan inom fotot
+    ut = a[sy0:sy0 + sida, sx0:sx0 + sida]
+    im = Image.fromarray(np.clip(ut, 0, 255).astype(np.uint8)).resize((600, 600), Image.LANCZOS)
+    im.save(UT + f"kakformar-{nyckel}.jpg", quality=86, optimize=True, progressive=True)
 
 
 TROSKEL_SET = 0.17
