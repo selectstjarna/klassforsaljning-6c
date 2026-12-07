@@ -39,7 +39,7 @@ export function startKatalog() {
     { id: "morka", matris: true, namn: "Mörka hängen", beskrivning: "Julgranshänge i mörk MDF, med rött band.", prisgrupp: "hangen", sortering: 20, synlig: true, bild: null },
     { id: "coasters-runda", matris: true, namn: "Runda glasunderlägg", beskrivning: "Runt glasunderlägg i björkplywood. Graverat med byggnaden, dess namn, arkitekt och årtal.", prisgrupp: "coasters", sortering: 30, synlig: true, bild: null },
     { id: "coasters-tak", matris: true, namn: "Takformade glasunderlägg", beskrivning: "Glasunderlägg i björkplywood, utskuret efter byggnadens takprofil. Graverat med namn, arkitekt och årtal.", prisgrupp: "coasters", sortering: 35, synlig: true, bild: null },
-    { id: "kakformar", matris: true, namn: "Kakformar", beskrivning: "3D-printad pepparkaksform i två delar: utstickaren skär ut kakan och stämpeln trycker in motivet.", prisgrupp: "kakformar", sortering: 40, synlig: true, bild: null },
+    { id: "kakformar", matris: true, namn: "Kakformar", beskrivning: "3D-printad pepparkaksform i två delar: stämpeln trycker in motivet och utstickaren skär ut kakan.", prisgrupp: "kakformar", sortering: 40, synlig: true, bild: null },
     { id: "etiketter", namn: "Etiketter, 10-pack", beskrivning: "10 paketetiketter med blandade motiv, God Jul-text och snöre.", prisgrupp: "etiketter", sortering: 50, synlig: true, bild: null },
     { id: "julstjarna", namn: "Julstjärna", beskrivning: "Flätad stjärna av jute, med snöre att hänga upp den i.", prisgrupp: "stjarnor", sortering: 60, synlig: true, bild: null },
     { id: "elefantstjarna", namn: "Stjärnhänge med elefant", beskrivning: "Röd stjärna i lera med vit elefant och rött band, i cellofanpåse.", prisgrupp: "elefant", sortering: 65, synlig: true, bild: null },
