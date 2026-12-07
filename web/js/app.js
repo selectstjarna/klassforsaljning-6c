@@ -585,6 +585,7 @@ async function vyOrder(nr) {
         <a class="knapp primar stor bred swishknapp" href="${esc(lank)}">1. Öppna Swish</a>
         <p class="hint">Belopp och meddelande är redan ifyllda. Godkänn med BankID. Swishar du på annat sätt, skriv <b>${esc(b.ordernummer)}</b> i meddelandet.</p>
         <button class="knapp stor bred" type="button" data-a="anmal" data-id="${esc(b.id)}">2. Jag har betalat</button>
+        <p class="hint">${ute ? "Tryck när du har swishat, så stämmer Joel av betalningen." : `Tryck när du har swishat. Då håller vi varorna åt dig tills betalningen är avstämd. Annars släpps de till andra <b>${slut}</b>.`}</p>
       </div>
       <div class="betala-qr"><div class="qr">${swishQrSvg(b.ordernummer, b.summa_ore)}</div>
         <p class="hint"><span class="bara-dator">Skanna med Swish-appen i mobilen.</span><span class="bara-mobil">Betalar du från en annan telefon? Skanna koden.</span></p></div>
