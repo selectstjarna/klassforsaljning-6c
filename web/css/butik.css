@@ -486,12 +486,9 @@ body.korgrad #toast { bottom: 120px; }
 .skrappost { background: #FFF8E6; border: 1px solid #EBD9A8; border-radius: 8px; padding: 10px 12px; font-size: 14px; display: grid; gap: 4px; }
 .skrappost p { margin: 0; }
 
-/* Bokning av hämtningstid */
-.hamta h3 { margin: 0 0 6px; }
-.hamta .bokad { display: flex; align-items: center; gap: 8px; font-size: 18px; margin: 4px 0; }
-.hamta .bokad svg { width: 20px; height: 20px; color: var(--bra); }
-.hamt-val { display: grid; grid-template-columns: 2fr 1fr; gap: 10px; }
-.hamt-val select { width: 100%; }
+/* Leverans med barnet i skolan */
+.leverans h3 { margin: 0 0 6px; }
+.leverans p { margin: 6px 0; }
 .falt textarea { width: 100%; padding: 8px 12px; border: 1px solid #CFCAC0; border-radius: var(--r); background: #fff; font: inherit; font-size: 16px; resize: vertical; }
 .kommentar { margin: 10px 0 0; white-space: pre-wrap; }
 .mk-fler { margin-top: 8px; }

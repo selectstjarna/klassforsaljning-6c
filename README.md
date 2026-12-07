@@ -1,11 +1,11 @@
 # Julsaker från 6C
 
-En beställningssida för 6C:s julsaker med Vasastansmotiv. Föräldrar, släkt och vänner loggar in med en kod från e-posten, beställer, betalar med Swish och hämtar varorna hos oss i Vasastan. Joel prickar av betalningarna och packar per köpare på adminsidan. Köparen anger vilket barn i klassen hen köper av, så att det går att räkna vem som sålt.
+En beställningssida för 6C:s julsaker med Vasastansmotiv. Föräldrar, släkt och vänner loggar in med en kod från e-posten, beställer och betalar med Swish. Joel prickar av betalningarna på adminsidan, packar en påse per order och skickar med sin dotter till skolan, där hon lämnar påsen till barnet. Köparen anger vilket barn i klassen hen köper av, så att det går att räkna vem som sålt och vem påsen ska till.
 
 - `web/index.html` – sidan för föräldrarna
 - `web/admin.html` – adminsidan: ordrar, packlista, lager och priser, avstämning av barnnamn
 - `supabase/migrations/` – databasen: tabeller, regler, priser och startdata, en fil per ändring i den ordning de körs
-- `supabase/functions/meddela/` – edge-funktionen som mejlar köparen när betalningen är avstämd, med adressen och länken för att boka hämtning
+- `supabase/functions/meddela/` – edge-funktionen som mejlar köparen när betalningen är avstämd och när påsen är lämnad i skolan
 - `CLAUDE.md` – miljöer, arbetssätt och regler för den som utvecklar sidan
 - `tests/schema.test.mjs` – testar databasen lokalt (`npm install && npm test`)
 - `tests/SCENARIER.md` – testscenarier i klartext; `tests/webb/` kör dem i en webbläsare på dator- och mobilstorlek (`npm run scenarier`, kräver Python och Playwright)
@@ -49,7 +49,7 @@ Skapa ett eget Gmail-konto för försäljningen, slå på tvåstegsverifiering o
 6. **Project Settings → API**: kopiera *Project URL* och *publishable key* in i `web/js/config.js` under rätt adress.
 7. **Authentication → Rate Limits**: höj gränsen för mejl från 30 i timmen.
 8. **Edge Functions → Secrets**: lägg in `GMAIL_APP_PASSWORD` (applösenordet) och, i testprojektet, `TESTADRESSER`. Publicera funktionen `meddela`.
-9. Lägg in hämtadressen i databasen (den står aldrig i repot): `insert into installning values ('hamtadress', 'Gatan 1, kod 1234, …') on conflict (nyckel) do update set varde = excluded.varde;`
+9. (Behövs inte längre.) Hämtadressen från när köparna hämtade själva ligger i tabellen `installning`; sidan använder den inte.
 
 ### 3. Webbsidan
 
@@ -72,7 +72,7 @@ Adminsidan ligger på `/admin.html`.
 - **Lager:** varje variant (artikel + motiv) har ett *totalt* antal. *Kvar* räknas fram som totalt minus det som är reserverat. En ny beställning håller varorna i 60 minuter. När köparen trycker *Jag har betalat* hålls de tills vidare. En avbruten eller utgången beställning lämnar tillbaka varorna. Vasastansmotiven (hängen, glasunderlägg och kakformar) har *Går att beställa fler än lagret* påslaget: köparen ser inget lager och kan beställa fler än som finns. Adminsidan visar då med rött vad som är beställt utöver lagret. Slå av inställningen per artikel under *Lager och priser* när lagret ska säljas slut. Övriga varor stoppas när de tar slut.
 - **Priser:** varje artikel hör till en prisgrupp med prisnivåer. Ett köp får den billigaste kombinationen för antalet i gruppen. Ljusa och mörka hängen delar grupp, så de går att blanda i "3 för 120 kr". Kakformar har en egen grupp med samma priser. Runda och takformade glasunderlägg delar gruppen "6 för 180 kr" och går därför bara att köpa sex åt gången. Priset räknas i databasen när beställningen läggs, inte i webbläsaren.
 - **Swish:** beställningssidan visar en QR-kod och en Öppna Swish-knapp med Swish egen länk (`app.swish.nu`). Belopp och meddelandet `Julsaker 6C order XXXX` är ifyllda och låsta. Ordernumret är fyra tecken utan sådana som går att blanda ihop (inga O/0 eller I/1).
-- **Upphämtning:** när Joel har stämt av betalningen trycker han *Betald*. Köparen får ett mejl med adressen och bokar en tid på ordersidan: en dag söndag–torsdag, senast 17 december, och ett av fönstren 18–19, 19–20 eller 20–21. Adressen syns också på ordersidan, men bara för den som har en betald beställning. Passar ingen tid sms:ar köparen Joel eller svarar på mejlet. Bokade tider syns på adminsidan under *Att hämta*, och packlistan står i den ordning köparna kommer. Joel trycker *Hämtad* när köparen har varit där.
+- **Leverans via skolan:** när Joel har stämt av betalningen trycker han *Betald*. Köparen får ett mejl om att varorna packas i en påse märkt med ordernumret och skickas med barnet till skolan inom några dagar. Packlistan har en påse per order, grupperad per barn. När påsen är lämnad trycker Joel *Lämnad* (statusen `hamtad` i databasen), och köparen får ett mejl till. Frågor går till Joel på sms eller som svar på mejlet.
 - **Barnen:** köparna skriver barnets namn själva. Klasslistan finns aldrig på sidan. På adminsidans flik *Barn* stämmer Joel av namnen och kan markera dem som *Finns i klassen* eller *Oklart, maila*.
 - **Behörighet:** sortiment och lager kan läsas av alla. En förälder ser bara sina egna beställningar och sin egen profil. Allt annat kräver att kontot finns i tabellen `admin`. Det styrs av radregler i databasen, inte bara av sidan.
 

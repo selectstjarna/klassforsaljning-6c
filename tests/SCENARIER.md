@@ -107,22 +107,20 @@ Förväntat
 - Räknaren i menyn och raden på startsidan försvinner.
 - När betalningen är anmäld går beställningen inte längre att avbryta själv.
 
-### S06 · Hela betalflödet: anmäld, betald, bokad hämtning, hämtad
+### S06 · Hela betalflödet: anmäld, betald, lämnad i skolan
 - **Enheter:** dator, mobil
 - **Körs:** automatiskt
 
 Steg
 1. En köpare beställer, swishar och trycker **Jag har betalat**.
 2. Admin hittar ordern under **Att stämma av** och trycker **Betald**.
-3. Köparen bokar en tid för hämtning och ändrar den sedan.
-4. Admin trycker **Hämtad** när köparen har varit där.
+3. Admin trycker **Lämnad** när påsen har lämnats till barnet i skolan.
 
 Förväntat
-- Efter anmälan säger ordersidan och startsidan att betalningen stäms av. Räknaren i menyn är inte längre orange. Adressen syns inte, och det går inte att boka tid.
-- När admin trycker Betald mejlas köparen adressen och länken för att boka. Admin får besked om att mejlet gick iväg, och raden visar att köparen är mejlad. I demoläget skickas inga riktiga mejl.
-- Efter Betald visar ordern **Boka hämtning** och adressen. Köparen väljer en dag (söndag–torsdag, senast 17 december) och ett av fönstren 18–19, 19–20 eller 20–21. Tiden visas på ordern, på startsidan och för admin, och går att ändra. Passar ingen tid finns numret 070-441 91 04, eller så svarar man på mejlet.
-- Inget står om skolan.
-- Hämtad räknas inte längre som pågående.
+- Efter anmälan säger ordersidan och startsidan att betalningen stäms av och att varorna skickas med barnet till skolan. Räknaren i menyn är inte längre orange. Inget om hämtning, ingen adress och ingen tidsbokning.
+- När admin trycker Betald mejlas köparen att varorna packas i en påse märkt med ordernumret och skickas med barnet till skolan. Admin får besked om att mejlet gick iväg, ordern syns under **Att lämna** och raden visar att köparen är mejlad. I demoläget skickas inga riktiga mejl.
+- Efter Betald visar ordern **Betald, packas** och en leveransruta med ordernumret, barnets namn och numret 070-441 91 04.
+- När admin trycker Lämnad mejlas köparen igen, och raden visar **Ångra lämnad** och när mejlet gick. Ordern visar **Lämnad i skolan** och räknas inte längre som pågående.
 
 ### S07 · Admin: översikt, packlista, lager och barn
 - **Enheter:** dator
@@ -139,7 +137,7 @@ Steg
 Förväntat
 - Filtren och sökningen visar rätt rader.
 - Ångra går tillbaka till Väntar på betalning.
-- Packlistan är grupperad per köpare, i den ordning de hämtar, och visar vilket barn varje order köps av.
+- Packlistan har en påse per order, märkt med ordernummer och köpare, grupperad per barn i bokstavsordning.
 - Lagersaldot sparas. Felaktiga prisnivåer nekas med ett meddelande.
 - Det avstämda barnet får en bock i orderlistan.
 - Att avbryta kräver två klick.
@@ -221,16 +219,18 @@ Förväntat
 - Finns varorna kvar går det bra att anmäla betalningen ändå, och då reserveras de igen.
 - På adminsidan syns obetalda beställningar med utgången reservation under **Utgångna**.
 
-### S14 · Riktigt mejl när admin markerar betald
+### S14 · Riktiga mejl när admin markerar betald och lämnad
 - **Enheter:** dator
 - **Körs:** manuellt
 
 Steg
 1. Lägg en testorder på testadressen med din egen e-post och tryck **Jag har betalat**.
 2. Markera den som **Betald** på adminsidan.
+3. Markera den som **Lämnad**.
 
 Förväntat
-- Ett mejl kommer från rodabergsskolan6c@gmail.com med ordernummer, varor, adressen, länken för att boka hämtning och sms-numret. På testadressen har ämnet [TEST] först.
+- Efter Betald kommer ett mejl från rodabergsskolan6c@gmail.com med ordernummer, varor, att påsen skickas med barnet till skolan, länken till ordern och sms-numret. På testadressen har ämnet [TEST] först.
+- Efter Lämnad kommer ett mejl om att barnet har fått påsen i skolan.
 - Adminsidan visar "Mejl skickat till …" och raden visar när köparen mejlades.
 
 ---

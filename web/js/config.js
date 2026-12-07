@@ -26,11 +26,7 @@ export const CONFIG = {
   klass: "6C",
   // Adressen som inloggningskoder och besked om beställningen mejlas från.
   avsandare: "rodabergsskolan6c@gmail.com",
-  // Upphämtning. Exakt adress ligger i databasen och visas bara för den som har betalat.
-  hamtstalle: "hos oss i Vasastan",
-  hamttid: "mellan 18 och 21",
-  hamtSista: "2026-12-17",          // sista dagen för hämtning
-  hamtInteDagar: [5, 6],            // ingen hämtning fredag (5) och lördag (6)
+  // Varorna skickas med barnet till skolan. Den som har frågor sms:ar Joel.
   smsNummer: "0704419104",
   smsNamn: "Joel",
 };

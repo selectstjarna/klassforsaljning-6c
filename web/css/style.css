@@ -261,3 +261,10 @@ table.grid { width: 100%; border-collapse: collapse; font-variant-numeric: tabul
 b.over { color: var(--bad); }
 .kommentar { color: var(--warn); font-size: 13.5px; white-space: pre-wrap; }
 p.kommentar { margin: 6px 12px; }
+
+/* Packlista: en påse per order, grupperad per barn */
+.packlista { table-layout: fixed; }
+.packlista th:nth-child(1) { width: 30%; } .packlista th:nth-child(2) { width: 32%; } .packlista th:nth-child(4) { width: 70px; }
+.packlista td.pase { vertical-align: top; }
+.packlista tr.ny-pase td { border-top: 2px solid #8A867D; }
+.packlista tr:first-child td { border-top: 0; }

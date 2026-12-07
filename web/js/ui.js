@@ -20,37 +20,15 @@ export const STATUS = {
   ny: { text: "Väntar på betalning", klass: "warn" },
   utgangen: { text: "Reservationen har gått ut", klass: "off" },
   anmald: { text: "Betalning anmäld", kund: "Betalningen stäms av", klass: "done" },
-  betald: { text: "Betald", kund: "Boka hämtning", klass: "good" },
-  hamtad: { text: "Hämtad", klass: "good" },
+  betald: { text: "Betald", kund: "Betald, packas", klass: "good" },
+  // hamtad: påsen är lämnad till barnet i skolan (namnet är kvar från när köparen hämtade själv).
+  hamtad: { text: "Lämnad", kund: "Lämnad i skolan", klass: "good" },
   avbruten: { text: "Avbruten", klass: "off" },
 };
-// Svensk tid oavsett vilken tidszon webbläsaren har.
-const sthlmf = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Stockholm", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", hourCycle: "h23" });
-export const sthlmDelar = t => {
-  const p = Object.fromEntries(sthlmf.formatToParts(new Date(t)).map(x => [x.type, x.value]));
-  return { y: +p.year, m: +p.month, d: +p.day, h: +p.hour };
-};
-// Tidpunkten för klockslaget h:00 svensk tid en viss dag.
-export const sthlmTid = (y, m, d, h) => {
-  const gissning = Date.UTC(y, m - 1, d, h);
-  const p = sthlmDelar(gissning);
-  return new Date(gissning - (Date.UTC(p.y, p.m - 1, p.d, p.h) - gissning));
-};
-
-// Bokad hämtningstid: hamttid är början på ett fönster om en timme. "tis 9 dec kl 19–20".
-const dagf = new Intl.DateTimeFormat("sv-SE", { weekday: "short", day: "numeric", month: "short", timeZone: "Europe/Stockholm" });
-const timf = new Intl.DateTimeFormat("sv-SE", { hour: "numeric", timeZone: "Europe/Stockholm" });
-export const hamtText = t => {
-  const d = new Date(t);
-  return `${dagf.format(d).replace(".", "")} kl ${timf.format(d)}–${timf.format(new Date(d.getTime() + 3600e3))}`;
-};
-
 // Tar en status eller en beställning. kund = texten köparen ser.
 export const statusPill = (st, { kund = false } = {}) => {
   const k = typeof st === "string" ? st : visadStatus(st);
-  let text = (kund && STATUS[k].kund) || STATUS[k].text, klass = STATUS[k].klass;
-  // Betald: köparen ser om hämtningen är bokad eller om hen behöver boka.
-  if (kund && k === "betald") st.hamttid ? (text = "Hämtas " + hamtText(st.hamttid).replace(" kl ", " ")) : (klass = "warn");
+  const text = (kund && STATUS[k].kund) || STATUS[k].text; const klass = STATUS[k].klass;
   return `<span class="pill ${klass}">${esc(text)}</span>`;
 };
 

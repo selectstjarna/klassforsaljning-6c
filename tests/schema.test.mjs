@@ -204,6 +204,8 @@ r = await as("joel", "select status, hamtad is not null h from satt_status($1,'h
 ok(r.rows?.[0]?.status === "hamtad" && r.rows[0].h, "Joel markerar hämtad");
 r = await as("joel", "select status, hamtad is null h from satt_status($1,'betald')", [o3.id]);
 ok(r.rows?.[0]?.status === "betald" && r.rows[0].h, "ångra hämtad");
+r = await as("joel", "select mejl_lamnad from bestallning where id = $1", [o3.id]);
+ok(r.rows?.length === 1 && r.rows[0].mejl_lamnad === null, "kolumnen mejl_lamnad finns (mejlet när påsen är lämnad i skolan)");
 for (const gammal of ["skickad", "klar"]) {
   r = await as("joel", `select satt_status($1,'${gammal}')`, [o3.id]);
   ok(/Okänd status/.test(err(r)), `${gammal} finns inte längre`);

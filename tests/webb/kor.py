@@ -25,7 +25,7 @@ ENHETER = {
 }
 DEMO_CONFIG = ('export const CONFIG = { supabaseUrl: "", supabaseAnonKey: "", '
                'swishNummer: "0704419104", swishNamn: "Joel Wikström", klass: "6C", avsandare: "rodabergsskolan6c@gmail.com", '
-               'hamtstalle: "hos oss i Vasastan", hamttid: "mellan 18 och 21", hamtSista: "2026-12-17", hamtInteDagar: [5, 6], smsNummer: "0704419104", smsNamn: "Joel" };')
+               'smsNummer: "0704419104", smsNamn: "Joel" };')
 
 # Artiklar med motiv i matrisen. Variant-id börjar med artikelns id.
 MATRISARTIKLAR = ["coasters-runda", "coasters-tak", "kakformar", "ljusa", "morka"]

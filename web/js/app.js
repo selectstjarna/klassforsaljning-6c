@@ -4,33 +4,12 @@
 // Allt sortiment, alla priser och allt lager kommer från katalogen (api.katalog()).
 import { skapaApi, DEMO, DEMOKOD } from "./api.js";
 import { prisaKorg, pristext, kostnader, styckpris } from "./pricing.js";
-import { esc, kr, datum, statusPill, hamtText, sthlmDelar, sthlmTid, bild, kortPlatshallare, varuText, toast, bekraftat, utgangen, reservationSlut, RESERVATION_MIN, versionText } from "./ui.js";
+import { esc, kr, datum, statusPill, bild, kortPlatshallare, varuText, toast, bekraftat, utgangen, reservationSlut, RESERVATION_MIN, versionText } from "./ui.js";
 import { swishLank, swishQrSvg, swishMeddelande, snyggtNummer } from "./swish.js";
 
-// Upphämtning: var man hämtar. Exakt adress visas bara för den som har en betald beställning
-// (databasfunktionen hamtadress) och i mejlet om att betalningen är mottagen.
-const HAMTA = `${CONFIG.hamtstalle || "hos oss"}`;
-const HAMT_TIMMAR = [18, 19, 20];  // fönster 18–19, 19–20, 20–21
-const HAMT_DAGAR = 14;
-// Dagar man kan boka: från i dag (om sista fönstret inte har gått), högst två veckor framåt och
-// till sista hämtdagen, utom fredag och lördag. En dag är { y, m, d } i svensk tid.
-function hamtDagar() {
-  const nu = new Date(), p = sthlmDelar(nu), dagar = [];
-  const sista = CONFIG.hamtSista || "9999-12-31", inte = CONFIG.hamtInteDagar || [];
-  for (let i = 0; i < 31 && dagar.length < HAMT_DAGAR; i++) {
-    const u = new Date(Date.UTC(p.y, p.m - 1, p.d + i));
-    const dag = { y: u.getUTCFullYear(), m: u.getUTCMonth() + 1, d: u.getUTCDate(), i };
-    if (isoDag(dag) > sista) break;
-    if (inte.includes(u.getUTCDay())) continue;
-    if (HAMT_TIMMAR.some(h => sthlmTid(dag.y, dag.m, dag.d, h + 1) > nu)) dagar.push(dag);
-  }
-  return dagar;
-}
-const dagNamn = dag => {
-  const text = new Date(Date.UTC(dag.y, dag.m - 1, dag.d)).toLocaleDateString("sv-SE", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
-  return dag.i === 0 ? "I dag, " + text : dag.i === 1 ? "I morgon, " + text : text.charAt(0).toUpperCase() + text.slice(1);
-};
-const isoDag = dag => `${dag.y}-${String(dag.m).padStart(2, "0")}-${String(dag.d).padStart(2, "0")}`;
+// Leverans: Joel packar en påse per beställning och skickar med sin dotter till skolan, där
+// hon lämnar den till barnet som köparen har köpt av.
+const LEVERANS = "med barnet i skolan";
 import { CONFIG } from "./config.js";
 
 const view = document.getElementById("view");
@@ -42,7 +21,6 @@ const VY = "klassforsaljning-6c-vy";
 let api, katalog, session = null, profil = null, admin = false;
 // Sidan man var på när man skickades till kontosidan för att fylla i sitt namn.
 let efterProfil = null;
-let hamtFel = "";  // felmeddelande när en bokning av hämtningstid inte gick
 let mina = [];            // den inloggades beställningar, för menyn och hälsningen
 let korg = laddaKorg();   // { variantId: antal }
 let vyLage = lasVy();     // "bilder" eller "lista" på startsidan
@@ -191,12 +169,7 @@ function statusRad() {
     knapp = `<a class="knapp primar" href="#/mina">Visa och betala</a>`;
   }
   if (anmalda.length) rader.push(`${anmalda.length === 1 ? `Din betalning för <b>${esc(anmalda[0].ordernummer)}</b> är anmäld` : `${anmalda.length} betalningar är anmälda`}. Du får ett mejl när den är avstämd.`);
-  for (const b of betalda.filter(b => b.hamttid)) rader.push(`Du hämtar order <b>${esc(b.ordernummer)}</b> ${esc(HAMTA)} ${esc(hamtText(b.hamttid))}.`);
-  const obokade = betalda.filter(b => !b.hamttid);
-  if (obokade.length) {
-    rader.push(`${obokade.length === 1 ? `Order <b>${esc(obokade[0].ordernummer)}</b> är betald` : `${obokade.length} beställningar är betalda`}. Boka en tid för att hämta ${esc(HAMTA)}.`);
-    if (!knapp) knapp = `<a class="knapp primar" href="#/order/${esc(obokade[0].ordernummer)}">Boka tid för hämtning</a>`;
-  }
+  for (const b of betalda) rader.push(`Order <b>${esc(b.ordernummer)}</b> är betald. Vi skickar med varorna till ${esc(b.barn)} i skolan.`);
   if (!rader.length) {
     return `<div class="statusrad"><p><b>Hej${namn}!</b> Du är inloggad.${mina.length ? ` <a href="#/mina">Mina beställningar</a>` : ""}</p></div>`;
   }
@@ -219,7 +192,7 @@ function intro() {
     <ol class="sa-funkar">
       <li><span><b>Välj</b> <span>varor och motiv</span></span></li>
       <li><span><b>Beställ</b> <span>och betala med Swish</span></span></li>
-      <li><span><b>Hämta</b> <span>${esc(HAMTA)}</span></span></li>
+      <li><span><b>Få varorna</b> <span>${esc(LEVERANS)}</span></span></li>
     </ol></section>`;
 }
 
@@ -480,7 +453,7 @@ function profilHtml(rubrik, knapptext = "Spara") {
       <input id="namn" type="text" autocomplete="name" required placeholder="Förnamn Efternamn" value="${esc(profil?.namn || "")}"></label>
     <label class="falt"><span>Vilket barn i ${esc(CONFIG.klass)} köper du av?</span>
       <input id="profil-barn" type="text" autocomplete="off" autocapitalize="words" required placeholder="Barnets förnamn" value="${esc(profilBarn())}"></label>
-    <small class="hint">Föräldrar, släkt och vänner är välkomna att handla. Förnamnet räcker, och du kan byta barn i kassan. Varorna hämtar du ${esc(HAMTA)}.</small>
+    <small class="hint">Föräldrar, släkt och vänner är välkomna att handla. Förnamnet räcker, och du kan byta barn i kassan. Vi skickar med varorna till barnet i skolan.</small>
     <button class="knapp primar bred" type="submit">${esc(knapptext)}</button></form>`;
 }
 
@@ -553,7 +526,7 @@ function vyKassa() {
         <input type="text" id="barn-namn" autocomplete="off" autocapitalize="words" placeholder="Förnamn" value="${esc(valtBarn)}" required></label>
       <label class="falt"><span>Kommentar <span class="hint">(frivilligt)</span></span>
         <textarea id="best-kommentar" rows="2" maxlength="500" placeholder="Något vi behöver veta om beställningen?">${esc(kommentar)}</textarea></label>
-      <p class="hint">Förnamnet räcker. När betalningen har kommit in bokar du en tid och hämtar varorna ${esc(HAMTA)}.</p>
+      <p class="hint">Förnamnet räcker. När betalningen har kommit in packar vi varorna och skickar med dem till barnet i skolan.</p>
       ${bestallFel ? `<p class="err fel">${esc(bestallFel)}</p>` : ""}
       ${!p.ok ? `<p class="err fel">Rätta varukorgen först.</p>` : ""}
       <button class="knapp primar stor bred" type="submit"${!p.ok || forMycket || upptagen ? " disabled" : ""}>Lägg beställning${p.ok ? ` · ${kr(p.summa)}` : ""}</button>
@@ -568,7 +541,7 @@ function vyKassa() {
         <div class="box summering"><h2>Att betala</h2>
           <div class="mk-rad"><span>Varor</span><span>${p.ok ? kr(p.summa + p.rabatt) : "–"}</span></div>
           ${p.rabatt ? `<div class="mk-rad"><span>Mängdrabatt</span><span class="rabatt">−${kr(p.rabatt)}</span></div>` : ""}
-          <div class="mk-rad"><span>Hämtning</span><span>Hos oss i Vasastan, 0 kr</span></div>
+          <div class="mk-rad"><span>Leverans</span><span>Med barnet i skolan, 0 kr</span></div>
           <div class="mk-rad mk-tot"><span>Totalt</span><b>${p.ok ? kr(p.summa) : "–"}</b></div></div>
         <div class="box">${steg}</div>
       </aside></div>`;
@@ -580,7 +553,6 @@ function vyKassa() {
 async function vyOrder(nr) {
   if (!session) { view.innerHTML = `<div class="smal">${loginHtml("Logga in för att se beställningen")}</div>`; return; }
   const b = await api.bestallning(nr);
-  const adress = b && b.status === "betald" ? await api.hamtadress().catch(() => null) : null;
   if (!b) { view.innerHTML = `<div class="tomt"><p>Hittar ingen beställning ${esc(nr)} på ditt konto.</p><p><a class="knapp" href="#/mina">Mina beställningar</a></p></div>`; return; }
   const rader = b.bestallning_rad.map(r => {
     const v = variant(r.variant_id), a = v && artikel(v.artikel_id);
@@ -592,14 +564,12 @@ async function vyOrder(nr) {
     ny: (ute
       ? `Reservationen gick ut ${slut}. Har du redan swishat, tryck ändå på <b>Jag har betalat</b>. Finns varorna kvar går det bra.`
       : `Varorna är reserverade till <b>${slut}</b>. Swisha och tryck sedan på <b>Jag har betalat</b>.`)
-      + ` När betalningen är avstämd packar vi varorna, och du hämtar dem ${esc(HAMTA)}.`,
-    anmald: `Du anmälde betalningen ${datum(b.anmald)}. Joel stämmer av Swish och mejlar dig när den är mottagen. Då bokar du en tid för att hämta varorna ${esc(HAMTA)}.`
+      + ` När betalningen är avstämd packar vi varorna och skickar med dem till ${esc(b.barn)} i skolan.`,
+    anmald: `Du anmälde betalningen ${datum(b.anmald)}. Joel stämmer av Swish och mejlar dig när den är mottagen. Sedan skickar vi med varorna till ${esc(b.barn)} i skolan.`
       + (CONFIG.avsandare ? ` Mejlet kommer från ${esc(CONFIG.avsandare)}. Titta i skräpposten om det dröjer.` : ""),
-    // Står adressen på sidan behöver det inte stå "i Vasastan".
-    betald: b.hamttid
-      ? `Betalningen är mottagen. Du hämtar varorna ${esc(adress ? "hos oss" : HAMTA)} <b>${esc(hamtText(b.hamttid))}</b>.`
-      : `Betalningen är mottagen. Boka en tid för att hämta varorna ${esc(adress ? "hos oss" : HAMTA)}.`,
-    hamtad: `Varorna hämtades ${datum(b.hamtad)}. Tack för att du handlade!`,
+    betald: `Betalningen är mottagen. Du får ett mejl när påsen är lämnad i skolan.`,
+    // Status hamtad betyder att påsen är lämnad till barnet i skolan.
+    hamtad: `Påsen lämnades till ${esc(b.barn)} i skolan ${datum(b.hamtad)}. Tack för att du handlade!`,
     avbruten: `Beställningen är avbruten.`,
   }[b.status];
   const tack = nyssLagd === b.ordernummer && b.status === "ny";
@@ -621,20 +591,10 @@ async function vyOrder(nr) {
       ${!CONFIG.swishNummer ? `<p class="fel">Swish-numret är inte inställt än. Koden är bara ett exempel.</p>` : ""}
     </section>`;
   } else if (b.status === "betald") {
-    const vald = b.hamttid ? sthlmDelar(b.hamttid) : null;
-    const dagar = hamtDagar();
-    const valdDag = vald ? isoDag(vald) : dagar.length ? isoDag(dagar[0]) : "";
-    betala = `<form class="box hamta form" data-form="boka" data-id="${esc(b.id)}">
-      <h3>${vald ? "Din tid för hämtning" : "Boka tid för hämtning"}</h3>
-      ${vald ? `<p class="bokad">${IKON.bock} <b>${esc(hamtText(b.hamttid))}</b></p><p class="hint">Vill du byta tid? Välj en ny och tryck Ändra tid.</p>` : `<p>Välj en kväll och en tid ${esc(CONFIG.hamttid || "")}.${CONFIG.hamtSista ? ` Sista dagen är ${esc(new Date(CONFIG.hamtSista + "T12:00Z").toLocaleDateString("sv-SE", { day: "numeric", month: "long" }))}.` : ""}</p>`}
-      ${!dagar.length ? `<p>Det finns inga tider kvar att boka. Sms:a ${esc(CONFIG.smsNamn || "oss")} på <b>${esc(snyggtNummer(CONFIG.smsNummer))}</b> så bestämmer vi en tid.</p>` : `<div class="hamt-val">
-        <label class="falt"><span>Dag</span><select id="hamt-dag">${dagar.map(d => `<option value="${isoDag(d)}"${isoDag(d) === valdDag ? " selected" : ""}>${esc(dagNamn(d))}</option>`).join("")}</select></label>
-        <label class="falt"><span>Tid</span><select id="hamt-tid">${HAMT_TIMMAR.map(h => `<option value="${h}"${vald && vald.h === h ? " selected" : ""}>${h}–${h + 1}</option>`).join("")}</select></label>
-      </div>
-      ${hamtFel ? `<p class="err fel">${esc(hamtFel)}</p>` : ""}
-      <button class="knapp${vald ? "" : " primar"} bred" type="submit">${vald ? "Ändra tid" : "Boka tid"}</button>`}
-      ${adress ? `<p class="adress"><span class="hint">Adress</span><br><b>${esc(adress)}</b></p>` : ""}
-      <p class="hint">Passar ingen tid? Sms:a ${esc(CONFIG.smsNamn || "oss")} på <b>${esc(snyggtNummer(CONFIG.smsNummer))}</b> eller svara på mejlet, så hittar vi en annan.</p></form>`;
+    betala = `<section class="box leverans">
+      <h3>Leverans</h3>
+      <p>Påsen märkt <b>${esc(b.ordernummer)}</b> skickas med till <b>${esc(b.barn)}</b> i skolan inom några dagar.</p>
+      <p class="hint">Har något blivit fel? Sms:a ${esc(CONFIG.smsNamn || "oss")} på <b>${esc(snyggtNummer(CONFIG.smsNummer))}</b> eller svara på mejlet.</p></section>`;
   }
   view.innerHTML = `${b.status === "ny" ? `<div class="kassa-topp">${tack ? '<p class="tack">' + IKON.bock + " Tack! Beställningen är lagd.</p>" : ""}${kassaSteg(2)}</div>` : ""}
     <div class="order">
@@ -665,8 +625,7 @@ async function vyMina() {
       <td class="o-dat">${datum(b.skapad)}</td><td class="o-barn">${esc(b.barn)}</td>
       <td class="o-varor">${esc(varuText(katalog, b.bestallning_rad))}</td>
       <td class="num o-sum">${kr(b.summa_ore)}</td><td class="o-st">${statusPill(b, { kund: true })}</td>
-      <td class="o-knapp">${b.status === "ny" ? `<a class="knapp${utgangen(b) ? "" : " primar"} liten" href="#/order/${esc(b.ordernummer)}">Betala</a>`
-        : b.status === "betald" && !b.hamttid ? `<a class="knapp primar liten" href="#/order/${esc(b.ordernummer)}">Boka hämtning</a>` : ""}</td></tr>`).join("")}
+      <td class="o-knapp">${b.status === "ny" ? `<a class="knapp${utgangen(b) ? "" : " primar"} liten" href="#/order/${esc(b.ordernummer)}">Betala</a>` : ""}</td></tr>`).join("")}
     </tbody></table>`;
 }
 
@@ -830,16 +789,6 @@ view.addEventListener("submit", async e => {
     } catch (err) { login.fel = err.message; }
     login.upptagen = false;
     render();
-  } else if (f === "boka") {
-    const [y, m, d] = document.getElementById("hamt-dag").value.split("-").map(Number);
-    const tid = sthlmTid(y, m, d, Number(document.getElementById("hamt-tid").value));
-    hamtFel = "";
-    try {
-      await api.bokaHamtning(e.target.dataset.id, tid.toISOString());
-      await laddaMina();
-      toast(`Bokat: ${hamtText(tid)}.`);
-    } catch (err) { hamtFel = err.message; }
-    render();
   } else if (f === "profil") {
     const namn = document.getElementById("namn").value;
     const barn = snyggtNamn(document.getElementById("profil-barn").value);
@@ -895,7 +844,7 @@ async function start() {
   await Promise.all([uppdateraKatalog(), laddaSession()]);
   forraAntal = antalIKorg();
   api.onAuth(async () => { await laddaSession(); render(); });
-  window.addEventListener("hashchange", () => { bestallFel = ""; hamtFel = ""; render(); window.scrollTo(0, 0); });
+  window.addEventListener("hashchange", () => { bestallFel = ""; render(); window.scrollTo(0, 0); });
   render();
 }
 
