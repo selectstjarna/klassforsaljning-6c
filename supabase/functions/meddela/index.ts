@@ -104,6 +104,8 @@ ${SIGNATUR}`;
     await db.from("bestallning").update({ [typ === "betald" ? "mejl_betald" : "mejl_skickad"]: new Date().toISOString() }).eq("id", id);
     return svara(200, { till: m.till });
   } catch (e) {
+    // Syns under Edge Functions → meddela → Logs i Supabase.
+    console.error("meddela misslyckades:", e);
     return svara(500, { fel: e instanceof Error ? e.message : String(e) });
   }
 });
