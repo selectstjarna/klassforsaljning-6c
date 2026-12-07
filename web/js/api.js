@@ -90,7 +90,7 @@ async function supabaseApi() {
 // ---------------------------------------------------------------------------
 // Demoläge: samma regler som i databasen, men allt ligger i webbläsarens localStorage.
 // ---------------------------------------------------------------------------
-const NYCKEL = "klassforsaljning-6c-demo-v20";
+const NYCKEL = "klassforsaljning-6c-demo-v22";
 export const DEMOKOD = "123456";
 
 function demoStart() {
@@ -157,6 +157,8 @@ function demoApi() {
   const kvar = () => Object.fromEntries(s.varianter.map(v => [v.id, v.antal_totalt - s.bestallningar
     .filter(reserverar).flatMap(b => b.bestallning_rad).filter(r => r.variant_id === v.id)
     .reduce((n, r) => n + r.antal, 0)]));
+  // Vasastansmotiven går att beställa fler än lagret (samma regel som i databasen).
+  const efter = vid => { const v = s.varianter.find(x => x.id === vid); return !!s.artiklar.find(x => x.id === v?.artikel_id)?.efterbestallning; };
   const inloggad = () => { if (!s.session) throw new Error("Du behöver logga in först."); return s.session; };
   const medProfil = b => ({ ...klon(b), profil: (({ namn, epost }) => ({ namn, epost }))(s.profiler.find(p => p.user_id === b.user_id) || {}) });
 
@@ -199,7 +201,7 @@ function demoApi() {
       for (const [vid, antal] of Object.entries(korg)) {
         const v = s.varianter.find(x => x.id === vid), a = v && s.artiklar.find(x => x.id === v.artikel_id);
         if (!v || !v.synlig || !a.synlig) throw new Error("En av varorna säljs inte längre. Ladda om sidan.");
-        if (antal > k[vid]) throw new Error(`${a.namn}${v.motiv ? ", " + v.motiv : ""}: det finns bara ${Math.max(k[vid], 0)} kvar.`);
+        if (!a.efterbestallning && antal > k[vid]) throw new Error(`${a.namn}${v.motiv ? ", " + v.motiv : ""}: det finns bara ${Math.max(k[vid], 0)} kvar.`);
       }
       const { summa, rabatt } = demoPris(s, korg);
       const alfabet = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
@@ -241,7 +243,7 @@ function demoApi() {
       if (b.status === "avbruten") throw new Error("Beställningen är avbruten. Hör av dig till Joel om du redan har swishat.");
       if (!reserverar(b)) {
         const k = kvar();
-        if (b.bestallning_rad.some(r => k[r.variant_id] < r.antal)) throw new Error("Reservationen har gått ut och några av varorna hann ta slut. Hör av dig till Joel om du redan har swishat.");
+        if (b.bestallning_rad.some(r => !efter(r.variant_id) && k[r.variant_id] < r.antal)) throw new Error("Reservationen har gått ut och några av varorna hann ta slut. Hör av dig till Joel om du redan har swishat.");
       }
       b.status = "anmald"; b.anmald = new Date().toISOString(); spara(); return klon(b);
     },
@@ -273,7 +275,7 @@ function demoApi() {
         const b = s.bestallningar.find(x => x.id === id);
         if (!reserverar(b) && reserverar({ ...b, status })) {
           const k = kvar();
-          if (b.bestallning_rad.some(r => k[r.variant_id] < r.antal)) throw new Error("Varorna i beställningen finns inte kvar i lager.");
+          if (b.bestallning_rad.some(r => !efter(r.variant_id) && k[r.variant_id] < r.antal)) throw new Error("Varorna i beställningen finns inte kvar i lager.");
         }
         const nu = new Date().toISOString();
         b.status = status;

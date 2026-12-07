@@ -74,21 +74,22 @@ Steg
 
 Förväntat
 - 3 hängen kostar 120 kr och 4 kostar 165 kr.
-- Glasunderlägg kostar 45 kr styck, 4 för 150 kr och 6 för 180 kr, oavsett form. 5 kostar 195 kr, och då föreslår sidan ett sjätte eftersom det blir billigare.
+- Glasunderlägg kostar 45 kr styck, 4 för 140 kr och 6 för 180 kr, oavsett form. 5 kostar 185 kr, och då föreslår sidan ett sjätte eftersom det blir billigare.
 - Kakformar räknas inte ihop med hängen: 2 hängen och 1 kakform kostar 90 + 45 kr.
 - Ett tips visas när det lönar sig att ta ett till.
 
-### S04 · Lager tar slut
+### S04 · Lager: övriga varor tar slut, Vasastansmotiven går att efterbeställa
 - **Enheter:** dator, mobil
 - **Körs:** automatiskt
 
 Steg
-1. Försöker lägga fler av ett motiv än det finns kvar.
-2. Tittar på ett motiv som är slut.
+1. Lägger alla julstjärnor av en sort i korgen (2 i lager).
+2. Öppnar ett mörkt hänge som är slut i lager (Koppartälten) och lägger 2 i korgen.
 
 Förväntat
-- Plusknappen slutar öka vid det antal som finns kvar.
-- Ett motiv som är slut har ingen plusknapp och visas som slut.
+- Julstjärnan visar hur många som finns kvar, och plusknappen går inte att trycka på när alla ligger i korgen.
+- Vasastansmotiven (hängen, glasunderlägg, kakformar) visar inget lager och går att beställa även när lagret är slut.
+- På adminsidan syns lagret fortfarande; motiv som är beställda i fler exemplar än som finns markeras med rött, och en varning står överst.
 
 ### S05 · Köparen avbryter sin beställning
 - **Enheter:** dator, mobil

@@ -62,7 +62,10 @@ const artikel = id => katalog.artiklar.find(a => a.id === id);
 const grupp = id => katalog.grupper.find(g => g.id === id);
 const nivaer = gid => katalog.nivaer.filter(n => n.prisgrupp === gid).sort((a, b) => a.antal - b.antal);
 const saljs = v => v && v.synlig && artikel(v.artikel_id)?.synlig;
-const kvar = id => Math.max(0, katalog.kvar[id] ?? 0);
+// Vasastansmotiven går att beställa fler än lagret: köparen ser inte lagret och stoppas inte.
+const obegransad = id => !!artikel(variant(id)?.artikel_id)?.efterbestallning;
+const OBEGRANSAT = 99;
+const kvar = id => obegransad(id) ? OBEGRANSAT : Math.max(0, katalog.kvar[id] ?? 0);
 const sorterade = lista => lista.slice().sort((a, b) => a.sortering - b.sortering);
 const varianterAv = a => sorterade(katalog.varianter.filter(v => v.artikel_id === a.id && v.synlig));
 const synligaArtiklar = () => sorterade(katalog.artiklar.filter(a => a.synlig && varianterAv(a).length));
@@ -143,6 +146,7 @@ function tumme(a, v, storlek = 44) {
 }
 
 function lagerText(v) {
+  if (obegransad(v.id)) return "";
   const k = kvar(v.id);
   if (!k) return '<span class="slut-tagg">Slut</span>';
   return k <= 2 ? `<span class="fa">Bara ${k} kvar</span>` : `${k} kvar`;
@@ -236,7 +240,8 @@ function ruta(a) {
   const paket = niv.filter(n => n.antal > 1);
   const totKvar = vs.reduce((n, v) => n + kvar(v.id), 0);
   const medLager = vs.filter(v => kvar(v.id)).length;
-  const lager = !totKvar ? '<span class="slut-tagg">Slut</span>'
+  const lager = a.efterbestallning ? (vs.length > 1 ? `${vs.length} motiv` : "")
+    : !totKvar ? '<span class="slut-tagg">Slut</span>'
     : a.matris ? `${medLager} av ${vs.length} motiv i lager`
     : vs.length > 1 ? `${vs.length} varianter · ${totKvar} kvar` : `${totKvar} kvar`;
   const andra = syskon(a).filter(x => x.id !== a.id);

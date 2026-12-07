@@ -13,16 +13,17 @@ MORK = "morka-sven-harrys"
 RUND = "coasters-runda-bonniers-konsthall"
 TAK = "coasters-tak-karlbergs-slott"
 KAKA = "kakformar-sven-harrys"
-LITE_KVAR = "morka-t-banan"        # 3 kvar
-SLUT = "morka-koppartalten"        # 0 kvar
+LITE_KVAR = "julstjarna-sackvav"   # 2 kvar
+LAGER = "elefantstjarna"           # 5 kvar; övriga varor har lagerspärr och visar lagret
+SLUT_MOTIV = "morka-koppartalten"  # 0 i lager, men Vasastansmotiven går att efterbeställa
 
 
-def ny_forälder_med_order(t, epost="ny@exempel.se", namn="Nora Nyberg", barn="Nils"):
-    """Loggar in en ny förälder, beställer ett ljust hänge och returnerar ordernumret."""
+def ny_forälder_med_order(t, epost="ny@exempel.se", namn="Nora Nyberg", barn="Nils", vara=LJUS):
+    """Loggar in en ny förälder, beställer en vara (ett ljust hänge) och returnerar ordernumret."""
     t.oppna("/")
     t.logga_in(epost, namn, [barn])
     t.oppna("/")
-    t.plus(LJUS)
+    t.plus(vara)
     t.till_kassan()
     return t.bestall()
 
@@ -122,9 +123,9 @@ def s03(t):
     t.plus(RUND)
     t.kolla("45 kr" in t.korgrad(), "1 glasunderlägg = 45 kr")
     t.plus(TAK, 3)
-    t.kolla("150 kr" in t.korgrad(), "4 glasunderlägg, runda och takformade = 150 kr")
+    t.kolla("140 kr" in t.korgrad(), "4 glasunderlägg, runda och takformade = 140 kr")
     t.plus(RUND)
-    t.kolla("195 kr" in t.korgrad() and "billigare" in t.korgrad(), "5 = 195 kr och tips om ett sjätte: " + t.korgrad().replace("\n", " | "))
+    t.kolla("185 kr" in t.korgrad() and "billigare" in t.korgrad(), "5 = 185 kr och tips om ett sjätte: " + t.korgrad().replace("\n", " | "))
     t.bild("fem-glasunderlagg")
     t.plus(RUND)
     t.kolla("180 kr" in t.korgrad(), "6 glasunderlägg = 180 kr")
@@ -144,11 +145,16 @@ def s03(t):
 def s04(t):
     t.oppna("/")
     fore = t.kvar(LITE_KVAR)
-    t.kolla(fore == 3, f"{LITE_KVAR} har 3 kvar (visar {fore})")
-    t.plus(LITE_KVAR, 3)
-    t.kolla(not t.kan_oka(LITE_KVAR), "plusknappen går inte att trycka på vid 3")
-    t.kolla(t.rakn("#/kassa") == 3, "3 i korgen")
-    t.kolla(t.kvar(SLUT) == 0 and not t.kan_oka(SLUT), "ett slutsålt motiv har ingen plusknapp")
+    t.kolla(fore == 2, f"{LITE_KVAR} har 2 kvar (visar {fore})")
+    t.plus(LITE_KVAR, 2)
+    t.kolla(not t.kan_oka(LITE_KVAR), "plusknappen går inte att trycka på vid 2")
+    t.kolla(t.rakn("#/kassa") == 2, "2 i korgen")
+    t.visa_variant(SLUT_MOTIV)
+    rad = t.page.locator(f'[data-v="{SLUT_MOTIV}"]').first.inner_text()
+    t.kolla("kvar" not in rad and "slut" not in rad.lower(), "Vasastansmotiven visar inget lager: " + rad.replace("\n", " "))
+    t.kolla(t.kan_oka(SLUT_MOTIV), "ett motiv som är slut i lager går ändå att beställa")
+    t.plus(SLUT_MOTIV, 2)
+    t.kolla(t.rakn("#/kassa") == 4, "2 till i korgen, 4 totalt")
     t.bild("lager-slut")
 
 
@@ -156,10 +162,10 @@ def s04(t):
 def s05(t):
     fore = None
     t.oppna("/")
-    fore = t.kvar(LJUS)
-    nr = ny_forälder_med_order(t, "ida@exempel.se", "Ida Isaksson", "Ivar Isaksson")
+    fore = t.kvar(LAGER)
+    nr = ny_forälder_med_order(t, "ida@exempel.se", "Ida Isaksson", "Ivar Isaksson", vara=LAGER)
     t.oppna("/")
-    t.kolla(t.kvar(LJUS) == fore - 1, f"lagret minskade med 1 ({fore} → {t.kvar(LJUS)})")
+    t.kolla(t.kvar(LAGER) == fore - 1, f"lagret minskade med 1 ({fore} → {t.kvar(LAGER)})")
     t.oppna("/order/" + nr)
     knapp = t.page.locator('[data-a="avbryt"]')
     knapp.click()
@@ -171,7 +177,7 @@ def s05(t):
     t.kolla(t.rakn("#/mina") == 0, "räknaren i menyn försvinner")
     t.oppna("/")
     t.kolla(t.page.locator(".statusrad.aktiv").count() == 0, "startsidan visar ingen obetald order")
-    t.kolla(t.kvar(LJUS) == fore, "lagret är tillbaka")
+    t.kolla(t.kvar(LAGER) == fore, "lagret är tillbaka")
     t.oppna("/")
     t.plus(LJUS)
     t.till_kassan()
@@ -250,13 +256,13 @@ def s06(t):
 @scenario("S13")
 def s13(t):
     t.oppna("/")
-    fore = t.kvar(LJUS)
-    nr = ny_forälder_med_order(t, "tid@exempel.se", "Tina Tid", "Tora")
+    fore = t.kvar(LAGER)
+    nr = ny_forälder_med_order(t, "tid@exempel.se", "Tina Tid", "Tora", vara=LAGER)
     t.oppna("/")
-    t.kolla(t.kvar(LJUS) == fore - 1, "beställningen reserverar varan")
+    t.kolla(t.kvar(LAGER) == fore - 1, "beställningen reserverar varan")
     t.aldra_order(nr, 61)
     t.oppna("/")
-    t.kolla(t.kvar(LJUS) == fore, "efter en timme utan anmäld betalning är varan tillbaka i lagret")
+    t.kolla(t.kvar(LAGER) == fore, "efter en timme utan anmäld betalning är varan tillbaka i lagret")
     t.kolla(t.rakn("#/mina") == 0, "den utgångna beställningen räknas inte som pågående")
     t.oppna("/order/" + nr)
     t.kolla("Reservationen har gått ut" in t.text(), "ordern visar att reservationen har gått ut")
@@ -264,7 +270,7 @@ def s13(t):
     t.page.click('[data-a="anmal"]')
     t.page.wait_for_selector("#view .pill:has-text('Betalningen stäms av')")
     t.oppna("/")
-    t.kolla(t.kvar(LJUS) == fore - 1, "anmäld betalning efter utgången tid tar varan igen när den finns")
+    t.kolla(t.kvar(LAGER) == fore - 1, "anmäld betalning efter utgången tid tar varan igen när den finns")
     t.admin()
     t.page.click('[data-a="filter"][data-f="utgangen"]')
     t.vanta()

@@ -53,6 +53,10 @@ Köparen kan bara avbryta medan beställningen är `ny`.
 Hämtning söndag–torsdag i fönstren 18–19, 19–20 och 20–21, sista dagen 17 december 2026
 (`boka_hamtning` i databasen och `hamtSista`/`hamtInteDagar` i `config.js`).
 
+Vasastansmotiven (`ljusa`, `morka`, `kakformar`, `coasters-runda`, `coasters-tak`) har
+`artikel.efterbestallning`: köparen ser inget lager och kan beställa fler än som finns; admin ser
+överbeställningen i rött. Övriga varor har lagerspärr.
+
 Hämtadressen ligger i tabellen `installning` (nyckeln `hamtadress`) i varje Supabase-projekt och
 läggs in med SQL. Funktionen `hamtadress()` lämnar bara ut den till admin och till den som har en
 betald beställning. Den står aldrig i repot; på sidan står annars bara "hos oss i Vasastan".

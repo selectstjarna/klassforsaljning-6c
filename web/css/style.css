@@ -256,3 +256,6 @@ table.grid { width: 100%; border-collapse: collapse; font-variant-numeric: tabul
 }
 [hidden] { display: none !important; }
 .admin-fot { padding: 24px 12px 32px; font-size: 12px; color: var(--muted); }
+/* Beställt fler än lagret */
+.grid tr.over td { background: var(--bad-bg); }
+b.over { color: var(--bad); }

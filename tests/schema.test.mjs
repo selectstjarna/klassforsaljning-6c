@@ -32,8 +32,10 @@ ok(true, `migreringarna (${migreringar.length} st) tål att köras två gånger`
   ok((await q("select sum(antal_totalt)::int n from variant where artikel_id='band'")).n === 13, "13 luciaband");
   ok((await q("select bild from prisgrupp where id = 'hangen'")).bild === "img/hangen-jamforelse.jpg", "jämförelsebild på hängena");
   ok((await q("select count(*)::int n from variant where bild is not null")).n === 50, "50 varianter har foto");
-  // Resten av testerna räknar med 100 av allt.
-  await db.exec("update variant set antal_totalt = 100");
+  ok((await q("select count(*)::int n from artikel where efterbestallning")).n === 5, "Vasastansmotiven (5 artiklar) går att efterbeställa");
+  ok(!(await q("select efterbestallning e from artikel where id = 'etiketter'")).e, "etiketterna har lagerspärr");
+  // Resten av testerna räknar med 100 av allt och med lagerspärr; efterbeställning testas för sig längre ned.
+  await db.exec("update variant set antal_totalt = 100; update artikel set efterbestallning = false where true");
 }
 
 const U = { joel: "00000000-0000-0000-0000-000000000001", anna: "00000000-0000-0000-0000-000000000002", per: "00000000-0000-0000-0000-000000000003" };
@@ -61,11 +63,11 @@ ok(await pris("hangen", 3) === 12000, "3 hängen 120 kr");
 ok(await pris("hangen", 4) === 16500, "4 hängen 165 kr");
 ok(await pris("hangen", 6) === 24000, "6 hängen 240 kr");
 ok(await pris("coasters", 1) === 4500, "1 glasunderlägg 45 kr");
-ok(await pris("coasters", 4) === 15000, "4 glasunderlägg 150 kr");
-ok(await pris("coasters", 5) === 19500, "5 glasunderlägg 150 + 45 = 195 kr");
+ok(await pris("coasters", 4) === 14000, "4 glasunderlägg 140 kr");
+ok(await pris("coasters", 5) === 18500, "5 glasunderlägg 140 + 45 = 185 kr");
 ok(await pris("coasters", 6) === 18000, "6 glasunderlägg 180 kr");
 ok(await pris("coasters", 8) === 27000, "8 glasunderlägg 180 + 90 = 270 kr (billigare än 4 + 4)");
-ok(await pris("coasters", 10) === 33000, "10 glasunderlägg 180 + 150 = 330 kr");
+ok(await pris("coasters", 10) === 32000, "10 glasunderlägg 180 + 140 = 320 kr");
 ok(await pris("kakformar", 3) === 12000, "3 kakformar 120 kr");
 ok(await pris("etiketter", 2) === 13000, "två 10-pack etiketter 130 kr");
 
@@ -93,7 +95,7 @@ ok(/^[A-HJKMNP-Z2-9]{4}$/.test(o1?.ordernummer || ""), "ordernummer " + o1?.orde
 await db.exec("reset role; delete from prisniva where prisgrupp = 'coasters' and antal < 6");
 r = await as("anna", "select * from lagg_bestallning('Maja Ek', $1::jsonb)", [JSON.stringify([{ variant_id: "coasters-runda-koppartalten", antal: 3 }, { variant_id: "coasters-tak-koppartalten", antal: 2 }])]);
 ok(/Glasunderlägg går inte/.test(err(r)), "5 st nekas när bara 6-pack finns: " + err(r));
-await db.exec("reset role; insert into prisniva (prisgrupp, antal, pris_ore) values ('coasters', 1, 4500), ('coasters', 4, 15000)");
+await db.exec("reset role; insert into prisniva (prisgrupp, antal, pris_ore) values ('coasters', 1, 4500), ('coasters', 4, 14000)");
 r = await as("anna", "select * from lagg_bestallning('Maja Ek', $1::jsonb)", [JSON.stringify([{ variant_id: "ljusa-stadsbiblioteket", antal: 99 }])]);
 ok(/bara 98 kvar/.test(err(r)), "överbeställning nekas: " + err(r));
 await db.exec("reset role; update artikel set synlig = false where id = 'band'");
@@ -217,6 +219,20 @@ r = await as("per", "select markera_betald($1)", [o4.id]);
 ok(/hann ta slut/.test(err(r)), "anmälan efter utgången reservation nekas när varan är slut: " + err(r));
 r = await as("joel", "select satt_status($1,'betald')", [o4.id]);
 ok(/inte kvar/.test(err(r)), "Joel kan inte heller markera den betald när varan är slut");
+// Efterbeställning: Vasastansmotiven går att beställa fler än lagret, övriga varor inte.
+await db.exec("reset role; update variant set antal_totalt = 1 where id in ('morka-koppartalten', 'etiketter'); update artikel set efterbestallning = true where id = 'morka'");
+r = await as("anna", "select * from lagg_bestallning('Maja', $1::jsonb)", [JSON.stringify([{ variant_id: "morka-koppartalten", antal: 3 }])]);
+ok(!r.error, "3 mörka Koppartälten går att beställa fast det bara finns 1: " + err(r));
+const o5 = r.rows?.[0];
+ok(await kvar("morka-koppartalten") === -2, "admin ser att det är beställt 2 fler än lagret");
+r = await as("anna", "select * from lagg_bestallning('Maja', $1::jsonb)", [JSON.stringify([{ variant_id: "etiketter", antal: 2 }])]);
+ok(/bara 1 kvar/.test(err(r)), "etiketter stoppas fortfarande vid slut: " + err(r));
+await db.exec(`reset role; update bestallning set skapad = now() - interval '2 hours' where id='${o5.id}'`);
+r = await as("anna", "select status from markera_betald($1)", [o5.id]);
+ok(r.rows?.[0]?.status === "anmald", "anmälan efter utgången reservation går för efterbeställda varor: " + err(r));
+await db.exec("reset role; update artikel set efterbestallning = false where id = 'morka'");
+r = await as("per", "select * from lagg_bestallning('Olle', $1::jsonb)", [JSON.stringify([{ variant_id: "morka-koppartalten", antal: 1 }])]);
+ok(/bara 0 kvar/.test(err(r)), "med efterbeställning avslagen stoppas mörka hängen igen: " + err(r));
 // profilen: namn utan barn behåller tidigare barn
 r = await as("anna", "select barn from spara_profil('Anna Ek', null)");
 ok((r.rows?.[0]?.barn || []).includes("Maja"), "spara namn utan barn behåller barnen");

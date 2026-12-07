@@ -25,7 +25,7 @@ export function startKatalog() {
     { prisgrupp: "hangen", antal: 1, pris_ore: 4500 },
     { prisgrupp: "hangen", antal: 3, pris_ore: 12000 },
     { prisgrupp: "coasters", antal: 1, pris_ore: 4500 },
-    { prisgrupp: "coasters", antal: 4, pris_ore: 15000 },
+    { prisgrupp: "coasters", antal: 4, pris_ore: 14000 },
     { prisgrupp: "coasters", antal: 6, pris_ore: 18000 },
     { prisgrupp: "kakformar", antal: 1, pris_ore: 4500 },
     { prisgrupp: "kakformar", antal: 3, pris_ore: 12000 },
@@ -35,11 +35,11 @@ export function startKatalog() {
     { prisgrupp: "band", antal: 1, pris_ore: 3500 },
   ];
   const artiklar = [
-    { id: "ljusa", matris: true, namn: "Ljusa hängen", beskrivning: "Julgranshänge i ljus björkplywood, med rött band.", prisgrupp: "hangen", sortering: 10, synlig: true, bild: null },
-    { id: "morka", matris: true, namn: "Mörka hängen", beskrivning: "Julgranshänge i mörk MDF, med rött band.", prisgrupp: "hangen", sortering: 20, synlig: true, bild: null },
-    { id: "coasters-runda", matris: true, namn: "Runda glasunderlägg", beskrivning: "Runt glasunderlägg i björkplywood. Graverat med byggnaden, dess namn, arkitekt och årtal.", prisgrupp: "coasters", sortering: 30, synlig: true, bild: null },
-    { id: "coasters-tak", matris: true, namn: "Takformade glasunderlägg", beskrivning: "Glasunderlägg i björkplywood, utskuret efter byggnadens takprofil. Graverat med namn, arkitekt och årtal.", prisgrupp: "coasters", sortering: 35, synlig: true, bild: null },
-    { id: "kakformar", matris: true, namn: "Kakformar", beskrivning: "3D-printad pepparkaksform i två delar: stämpeln trycker in motivet och utstickaren skär ut kakan.", prisgrupp: "kakformar", sortering: 40, synlig: true, bild: null },
+    { id: "ljusa", matris: true, efterbestallning: true, namn: "Ljusa hängen", beskrivning: "Julgranshänge i ljus björkplywood, med rött band.", prisgrupp: "hangen", sortering: 10, synlig: true, bild: null },
+    { id: "morka", matris: true, efterbestallning: true, namn: "Mörka hängen", beskrivning: "Julgranshänge i mörk MDF, med rött band.", prisgrupp: "hangen", sortering: 20, synlig: true, bild: null },
+    { id: "coasters-runda", matris: true, efterbestallning: true, namn: "Runda glasunderlägg", beskrivning: "Runt glasunderlägg i björkplywood. Graverat med byggnaden, dess namn, arkitekt och årtal.", prisgrupp: "coasters", sortering: 30, synlig: true, bild: null },
+    { id: "coasters-tak", matris: true, efterbestallning: true, namn: "Takformade glasunderlägg", beskrivning: "Glasunderlägg i björkplywood, utskuret efter byggnadens takprofil. Graverat med namn, arkitekt och årtal.", prisgrupp: "coasters", sortering: 35, synlig: true, bild: null },
+    { id: "kakformar", matris: true, efterbestallning: true, namn: "Kakformar", beskrivning: "3D-printad pepparkaksform i två delar: stämpeln trycker in motivet och utstickaren skär ut kakan.", prisgrupp: "kakformar", sortering: 40, synlig: true, bild: null },
     { id: "etiketter", namn: "Etiketter, 10-pack", beskrivning: "10 paketetiketter med blandade motiv, God Jul-text och snöre.", prisgrupp: "etiketter", sortering: 50, synlig: true, bild: null },
     { id: "julstjarna", namn: "Julstjärna", beskrivning: "Flätad stjärna av jute, med snöre att hänga upp den i.", prisgrupp: "stjarnor", sortering: 60, synlig: true, bild: null },
     { id: "elefantstjarna", namn: "Stjärnhänge med elefant", beskrivning: "Röd stjärna i lera med vit elefant och rött band, i cellofanpåse.", prisgrupp: "elefant", sortering: 65, synlig: true, bild: null },
@@ -92,7 +92,7 @@ export function startKatalog() {
     "coasters-tak-koppartalten": "img/coasters-tak-koppartalten.jpg",
     "coasters-tak-t-banan": "img/coasters-tak-t-banan.jpg",
   };
-  // Lagret enligt inventeringen 6 december.
+  // Lagret enligt inventeringen 7 december (grundmigreringen har 6 december; lagret ändras på adminsidan).
   const LAGER = [
     ["ljusa", "bonniers-konsthall", 12],
     ["ljusa", "gustav-vasa-kyrka", 11],
@@ -109,8 +109,8 @@ export function startKatalog() {
     ["morka", "koppartalten", 0],
     ["morka", "norra-tornen", 4],
     ["morka", "matteuskyrkan", 10],
-    ["morka", "stadsbiblioteket", 0],
-    ["morka", "sven-harrys", 19],
+    ["morka", "stadsbiblioteket", 5],
+    ["morka", "sven-harrys", 18],
     ["morka", "t-banan", 3],
     ["kakformar", "bonniers-konsthall", 5],
     ["kakformar", "gustav-vasa-kyrka", 2],
@@ -146,10 +146,10 @@ export function startKatalog() {
   const ovrigt = [
     ["etiketter", "etiketter", "", 20, "img/etiketter.jpg"],
     ["julstjarna-sackvav", "julstjarna", "Säckväv", 2, "img/julstjarna-sackvav.jpg"],
-    ["julstjarna-sadelgjord", "julstjarna", "Sadelgjord", 2, "img/julstjarna-sadelgjord.jpg"],
+    ["julstjarna-sadelgjord", "julstjarna", "Sadelgjord", 1, "img/julstjarna-sadelgjord.jpg"],
     ["elefantstjarna", "elefantstjarna", "", 5, "img/elefantstjarna.jpg"],
     ["band-smalt", "band", "4 cm brett, 2 m långt", 7, "img/band-smalt.jpg"],
-    ["band-brett", "band", "6 cm brett, 2,5 m långt", 6, "img/band-brett.jpg"],
+    ["band-brett", "band", "6 cm brett, 2,5 m långt", 7, "img/band-brett.jpg"],
   ];
   ovrigt.forEach(([id, artikel_id, motiv, antal_totalt, bild], i) =>
     varianter.push({ id, artikel_id, motiv, antal_totalt, sortering: i + 1, synlig: true, bild }));

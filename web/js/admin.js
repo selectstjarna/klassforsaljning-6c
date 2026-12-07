@@ -116,7 +116,7 @@ function vyPacklista() {
     g.ordrar.forEach(b => b.bestallning_rad.forEach(r => { varor[r.variant_id] = (varor[r.variant_id] || 0) + r.antal; }));
     const rader = Object.entries(varor).map(([id, n]) => ({ v: variant(id), n })).sort((x, y) =>
       artikel(x.v.artikel_id).sortering - artikel(y.v.artikel_id).sortering || x.v.sortering - y.v.sortering)
-      .map(({ v, n }) => `<tr><td>${esc(artikel(v.artikel_id).namn)}</td><td>${esc(v.motiv)}</td><td class="num">${n}</td></tr>`).join("");
+      .map(({ v, n }) => `<tr${katalog.kvar[v.id] < 0 ? ' class="over" title="Beställt fler än lagret"' : ""}><td>${esc(artikel(v.artikel_id).namn)}</td><td>${esc(v.motiv)}${katalog.kvar[v.id] < 0 ? ' <b class="over">saknas i lager</b>' : ""}</td><td class="num">${n}</td></tr>`).join("");
     return `<section class="block"><div class="block-head"><h2>${esc(g.namn)}${forsta(g) !== "9" ? ` <span class="hint">hämtar ${esc(hamtText(forsta(g)))}</span>` : ""}</h2>
         <span class="hint">${g.ordrar.map(b => `${esc(b.ordernummer)} (köper av ${esc(b.barn)}${barnMark(b.barn)}${b.status === "ny" ? ", obetald" : b.status === "anmald" ? ", ej avstämd" : ""})`).join(", ")}</span></div>
       <table class="grid"><thead><tr><th>Vara</th><th>Motiv</th><th class="num">Antal</th></tr></thead><tbody>${rader}</tbody></table>
@@ -134,15 +134,16 @@ function vyLager() {
   const bestallt = {};
   ordrar.filter(b => !["avbruten", "utgangen"].includes(st(b))).forEach(b => b.bestallning_rad.forEach(r => { bestallt[r.variant_id] = (bestallt[r.variant_id] || 0) + r.antal; }));
   const artiklar = sorterade(katalog.artiklar).map(a => {
-    const rader = sorterade(katalog.varianter.filter(v => v.artikel_id === a.id)).map(v => `<tr>
+    const rader = sorterade(katalog.varianter.filter(v => v.artikel_id === a.id)).map(v => `<tr${katalog.kvar[v.id] < 0 ? ' class="over"' : ""}>
         <td>${v.motiv ? `<input type="text" value="${esc(v.motiv)}" data-variant="${esc(v.id)}" data-falt="motiv" aria-label="Motiv">` : '<span class="hint">(inget motiv)</span>'}</td>
         <td class="num"><input type="number" min="0" value="${v.antal_totalt}" data-variant="${esc(v.id)}" data-falt="antal_totalt" aria-label="Totalt ${esc(v.motiv)}"></td>
         <td class="num">${bestallt[v.id] || 0}</td>
-        <td class="num"><b>${katalog.kvar[v.id]}</b></td>
+        <td class="num">${katalog.kvar[v.id] < 0 ? `<b class="over" title="Beställt ${-katalog.kvar[v.id]} fler än lagret">${katalog.kvar[v.id]}</b>` : `<b>${katalog.kvar[v.id]}</b>`}</td>
         <td><label class="radio"><input type="checkbox" data-variant="${esc(v.id)}" data-falt="synlig"${v.synlig ? " checked" : ""}> Visas</label></td></tr>`).join("");
     return `<section class="block"><div class="block-head">
         <h2>${esc(a.namn)}</h2><span class="hint">${esc(pristext(katalog.nivaer.filter(n => n.prisgrupp === a.prisgrupp)))}</span>
-        <label class="radio" style="margin-left:auto"><input type="checkbox" data-artikel="${esc(a.id)}" data-falt="synlig"${a.synlig ? " checked" : ""}> Visas på sidan</label></div>
+        <label class="radio" style="margin-left:auto" title="Köparen ser inte lagret och kan beställa fler än som finns. Slå av när lagret ska säljas slut."><input type="checkbox" data-artikel="${esc(a.id)}" data-falt="efterbestallning"${a.efterbestallning ? " checked" : ""}> Går att beställa fler än lagret</label>
+        <label class="radio"><input type="checkbox" data-artikel="${esc(a.id)}" data-falt="synlig"${a.synlig ? " checked" : ""}> Visas på sidan</label></div>
       <div class="form" style="padding-bottom:0">
         <div class="field"><label>Namn</label><input type="text" value="${esc(a.namn)}" data-artikel="${esc(a.id)}" data-falt="namn"></div>
         <div class="field"><label>Beskrivning</label><input type="text" value="${esc(a.beskrivning)}" data-artikel="${esc(a.id)}" data-falt="beskrivning" style="max-width:none"></div></div>
@@ -157,7 +158,7 @@ function vyLager() {
       <td><input type="text" value="${esc(nivaer.map(n => `${n.antal}:${n.pris_ore / 100}`).join(" "))}" data-nivaer="${esc(g.id)}" aria-label="Prisnivåer ${esc(g.namn)}" style="width:220px"></td>
       <td>${esc(pristext(nivaer))}</td></tr>`;
   }).join("");
-  return `<p class="msg info">Ändringar sparas direkt när du lämnar fältet. <b>Totalt</b> är hur många som finns totalt, inklusive det som redan är beställt. <b>Kvar</b> är det föräldrarna ser.</p>
+  return `<p class="msg info">Ändringar sparas direkt när du lämnar fältet. <b>Totalt</b> är hur många som finns totalt, inklusive det som redan är beställt. <b>Kvar</b> är det som inte är beställt; rött betyder att det är beställt fler än som finns. Köparna ser bara lagret för artiklar där <i>Går att beställa fler än lagret</i> är avslaget.</p>
     ${artiklar}
     <section class="block"><div class="block-head"><h2>Priser</h2><p class="note">Skriv antal:pris i kronor, separerat med mellanslag. "1:45 3:120" betyder 45 kr styck eller 3 för 120 kr. Utan "1:" går det bara att köpa i de antal som anges, som glasunderlägg "6:180". Ändringar gäller nya beställningar.</p></div>
     <table class="grid"><thead><tr><th>Prisgrupp</th><th>Nivåer</th><th>Visas som</th></tr></thead><tbody>${priser}</tbody></table></section>`;
@@ -194,12 +195,21 @@ function vyBarn() {
     <tbody>${rader || '<tr><td colspan="6" class="hint">Inga barn än.</td></tr>'}</tbody></table></div>`;
 }
 
+// Varning överst på alla flikar när något är beställt i fler exemplar än som finns.
+function overVarning() {
+  const over = katalog.varianter.filter(v => katalog.kvar[v.id] < 0);
+  if (!over.length) return "";
+  const namn = v => artikel(v.artikel_id).namn + (v.motiv ? ", " + v.motiv : "");
+  return `<p class="msg bad"><b>Beställt fler än lagret:</b> ${over.map(v => `${esc(namn(v))} (${-katalog.kvar[v.id]} st till)`).join(" · ")}. Se fliken Lager och priser.</p>`;
+}
+
 // ---------------------------------------------------------------------------
 function render() {
   const flikar = { ordrar: "Ordrar", packlista: "Packlista", lager: "Lager och priser", barn: "Barn" };
   const fokus = document.activeElement?.id;
   view.innerHTML = `<div class="tabs" role="tablist">${Object.entries(flikar).map(([k, t]) => `<button type="button" role="tab" data-a="flik" data-f="${k}" aria-selected="${flik === k}">${t}</button>`).join("")}
       <button class="btn small" type="button" data-a="ladda" style="margin-left:auto">Uppdatera</button></div>`
+    + overVarning()
     + { ordrar: vyOrdrar, packlista: vyPacklista, lager: vyLager, barn: vyBarn }[flik]();
   if (fokus === "sok") { const s = document.getElementById("sok"); s.focus(); s.setSelectionRange(s.value.length, s.value.length); }
 }
@@ -223,7 +233,7 @@ async function sparaFalt(el) {
       await api.admin.sparaVariant(el.dataset.variant, { [f]: varde });
     } else if (el.dataset.artikel) {
       const f = el.dataset.falt;
-      await api.admin.sparaArtikel(el.dataset.artikel, { [f]: f === "synlig" ? el.checked : el.value.trim() });
+      await api.admin.sparaArtikel(el.dataset.artikel, { [f]: el.type === "checkbox" ? el.checked : el.value.trim() });
     } else if (el.dataset.nivaer) {
       const delar = el.value.trim().split(/\s+/).filter(Boolean);
       const nivaer = delar.map(d => {
