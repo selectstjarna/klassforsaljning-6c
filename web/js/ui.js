@@ -13,7 +13,8 @@ export const visadStatus = b => (b.status === "anmald" ? "ny" : b.status);
 
 // text: på adminsidan. kund: för köparen, om det ska stå något annat (vad som händer just nu).
 export const STATUS = {
-  ny: { text: "Väntar på betalning", klass: "warn" },
+  // Köparen har förhoppningsvis redan swishat, så hen ser "Beställd". Admin ser att pengarna inte är avstämda.
+  ny: { text: "Väntar på betalning", kund: "Beställd", klass: "warn" },
   betald: { text: "Betald", kund: "Betald, packas", klass: "good" },
   // hamtad: påsen är lämnad till barnet i skolan (namnet är kvar från när köparen hämtade själv).
   hamtad: { text: "Lämnad", kund: "Lämnad i skolan", klass: "good" },

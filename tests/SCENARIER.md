@@ -46,7 +46,7 @@ Förväntat
 - Varukorgen finns kvar efter inloggningen.
 - Barnets namn får stor bokstav.
 - Kommentaren syns på ordersidan (och för admin vid ordern och i packlistan).
-- Ordersidan visar ordernummer, QR-kod och knappen **Öppna Swish**, och påminner kort om ordernumret i Swish-meddelandet. Swish-länken innehåller beloppet och ordernumret. Det finns ingen knapp **Jag har betalat**: ordersidan säger att man inte behöver göra något mer efter Swish.
+- Ordersidan visar ordernummer, QR-kod och knappen **Öppna Swish**, och påminner kort om ordernumret i Swish-meddelandet. Swish-länken innehåller beloppet och ordernumret. Statusen heter **Beställd** för köparen (admin ser Väntar på betalning). Det finns ingen knapp **Jag har betalat**: ordersidan säger att man inte behöver göra något mer efter Swish.
 - Varukorgen är tom efteråt. Menyn visar en pågående beställning, och startsidan säger att den väntar på betalning.
 
 ### S02 · Återkommande köpare köper av ett annat barn

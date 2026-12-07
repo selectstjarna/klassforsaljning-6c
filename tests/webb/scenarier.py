@@ -67,12 +67,13 @@ def s01(t):
     t.kolla(t.rakn("#/mina") == 1, "menyn visar en pågående beställning")
     t.kolla("Maja" in t.text() and "Mer behöver du inte göra" in t.text(".order-status"), "barnets namn med stor bokstav, och att man inte behöver göra något mer efter Swish")
     t.kolla(t.page.locator('[data-a="anmal"]').count() == 0 and "Jag har betalat" not in t.text(), "ingen knapp Jag har betalat")
+    t.kolla(t.text("#view .pill") == "Beställd", "köparen ser statusen Beställd: " + t.text("#view .pill"))
     t.kolla(f"Står inte {nr} i meddelandet" in t.text(".betala"), "kort påminnelse om ordernumret i Swish-meddelandet")
     t.bild("order", hela=True)
 
     t.oppna("/")
     s = t.text(".statusrad")
-    t.kolla("Hej Anna" in s and nr in s and "väntar på betalning" in s, "startsidan säger att ordern väntar på betalning")
+    t.kolla("Hej Anna" in s and nr in s and "är beställd" in s, "startsidan säger att ordern är beställd")
     t.page.click(".statusrad >> text=Betala med Swish")
     t.page.wait_for_selector(".qr svg")
     t.kolla(nr in t.page.inner_text("#view h2"), "knappen leder till betalningen")
@@ -104,7 +105,7 @@ def s02(t):
     t.kolla(t.rakn("#/mina") == 2, "menyn visar två pågående")
 
     t.oppna("/")
-    t.kolla("2 beställningar väntar på betalning" in t.text(".statusrad"), "startsidan sammanfattar två obetalda")
+    t.kolla("2 beställningar" in t.text(".statusrad"), "startsidan sammanfattar två obetalda")
     t.plus(LJUS)
     t.till_kassan()
     t.kolla(t.page.input_value("#barn-namn") == "Bill", "senaste barnet är förifyllt")
@@ -195,11 +196,11 @@ def s05(t):
 def s06(t):
     nr = ny_forälder_med_order(t, "olle@exempel.se", "Olle Olsson", "Otto")
     t.oppna("/order/" + nr)
-    t.kolla("När Joel har sett din Swish" in t.text(".order-status"), "ordersidan säger att Joel stämmer av Swish")
+    t.kolla("När vi har sett din Swish" in t.text(".order-status"), "ordersidan säger att vi stämmer av Swish")
     t.kolla("skolan" in t.text(".order-status") and "Otto" in t.text(".order-status"), "ordersidan säger att varorna skickas med Otto till skolan")
     t.kolla("Vasastan" not in t.text("#view") and t.page.locator('form[data-form="boka"]').count() == 0, "ingen hämtning och ingen bokning")
     t.oppna("/")
-    t.kolla("väntar på betalning" in t.text(".statusrad") and "behöver du inte göra något mer" in t.text(".statusrad"), "startsidan: väntar på betalning, inget mer att göra")
+    t.kolla("är beställd" in t.text(".statusrad") and "behöver du inte göra något mer" in t.text(".statusrad"), "startsidan: beställd, inget mer att göra")
     t.kolla(t.page.locator("#nav .rakn.varn").count() == 0, "räknaren är inte orange")
 
     t.admin()

@@ -162,10 +162,10 @@ function statusRad() {
   let knapp = "";
   if (obet.length === 1) {
     const b = obet[0];
-    rader.push(`Order <b>${esc(b.ordernummer)}</b> på <b>${kr(b.summa_ore)}</b> väntar på betalning. Har du redan swishat behöver du inte göra något mer.`);
+    rader.push(`Order <b>${esc(b.ordernummer)}</b> på <b>${kr(b.summa_ore)}</b> är beställd. Har du swishat behöver du inte göra något mer. Vi mejlar när vi har sett betalningen.`);
     knapp = `<a class="knapp primar" href="#/order/${esc(b.ordernummer)}">Betala med Swish</a>`;
   } else if (obet.length > 1) {
-    rader.push(`${obet.length} beställningar väntar på betalning, <b>${kr(obet.reduce((s, b) => s + b.summa_ore, 0))}</b> totalt.`);
+    rader.push(`Du har ${obet.length} beställningar på <b>${kr(obet.reduce((s, b) => s + b.summa_ore, 0))}</b> totalt. Har du swishat behöver du inte göra något mer. Vi mejlar när vi har sett betalningarna.`);
     knapp = `<a class="knapp primar" href="#/mina">Visa och betala</a>`;
   }
   for (const b of betalda) rader.push(`Order <b>${esc(b.ordernummer)}</b> är betald. Vi skickar med varorna till ${esc(b.barn)} i skolan.`);
@@ -561,8 +561,8 @@ async function vyOrder(nr) {
   const mejlFran = CONFIG.avsandare ? ` Mejlet kommer från ${esc(CONFIG.avsandare)}. Titta i skräpposten om det dröjer.` : "";
   const sms = `${esc(CONFIG.smsNamn || "oss")} på <b>${esc(snyggtNummer(CONFIG.smsNummer))}</b>`;
   const status = {
-    ny: `När Joel har sett din Swish får du ett mejl, och sedan skickar vi med varorna till ${esc(b.barn)} i skolan. Mer behöver du inte göra.` + mejlFran,
-    anmald: `Joel stämmer av Swish och mejlar dig när betalningen är mottagen. Sedan skickar vi med varorna till ${esc(b.barn)} i skolan.` + mejlFran,
+    ny: `När vi har sett din Swish får du ett mejl, och sedan skickar vi med varorna till ${esc(b.barn)} i skolan. Mer behöver du inte göra.` + mejlFran,
+    anmald: `Vi stämmer av Swish och mejlar dig när betalningen är mottagen. Sedan skickar vi med varorna till ${esc(b.barn)} i skolan.` + mejlFran,
     betald: `Betalningen är mottagen. Du får ett mejl när påsen är lämnad i skolan.`,
     // Status hamtad betyder att påsen är lämnad till barnet i skolan.
     hamtad: `Påsen lämnades till ${esc(b.barn)} i skolan ${datum(b.hamtad)}. Tack för att du handlade!`,
