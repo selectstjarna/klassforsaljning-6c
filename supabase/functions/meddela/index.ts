@@ -77,7 +77,7 @@ Deno.serve(async (req) => {
 
 Tack! Vi har tagit emot din betalning på ${kr(b.summa_ore)} för order ${b.ordernummer}.
 
-Du hämtar varorna hos oss i Vasastan. Boka en tid här, en kväll ${HAMTTID} söndag–torsdag, senast 17 december:
+Du hämtar varorna hos oss${inst?.varde ? "" : " i Vasastan"}. Boka en tid här, en kväll ${HAMTTID} söndag–torsdag, senast 17 december:
 ${lank}
 
 ${adress}

@@ -583,9 +583,10 @@ async function vyOrder(nr) {
       + ` När betalningen är avstämd packar vi varorna, och du hämtar dem ${esc(HAMTA)}.`,
     anmald: `Du anmälde betalningen ${datum(b.anmald)}. Joel stämmer av Swish och mejlar dig när den är mottagen. Då bokar du en tid för att hämta varorna ${esc(HAMTA)}.`
       + (CONFIG.avsandare ? ` Mejlet kommer från ${esc(CONFIG.avsandare)}. Titta i skräpposten om det dröjer.` : ""),
+    // Står adressen på sidan behöver det inte stå "i Vasastan".
     betald: b.hamttid
-      ? `Betalningen är mottagen. Du hämtar varorna ${esc(HAMTA)} <b>${esc(hamtText(b.hamttid))}</b>.`
-      : `Betalningen är mottagen. Boka en tid för att hämta varorna ${esc(HAMTA)}.`,
+      ? `Betalningen är mottagen. Du hämtar varorna ${esc(adress ? "hos oss" : HAMTA)} <b>${esc(hamtText(b.hamttid))}</b>.`
+      : `Betalningen är mottagen. Boka en tid för att hämta varorna ${esc(adress ? "hos oss" : HAMTA)}.`,
     hamtad: `Varorna hämtades ${datum(b.hamtad)}. Tack för att du handlade!`,
     avbruten: `Beställningen är avbruten.`,
   }[b.status];
