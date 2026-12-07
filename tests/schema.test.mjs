@@ -219,6 +219,13 @@ r = await as("per", "select markera_betald($1)", [o4.id]);
 ok(/hann ta slut/.test(err(r)), "anmälan efter utgången reservation nekas när varan är slut: " + err(r));
 r = await as("joel", "select satt_status($1,'betald')", [o4.id]);
 ok(/inte kvar/.test(err(r)), "Joel kan inte heller markera den betald när varan är slut");
+// Kommentar till beställningen
+r = await as("anna", "select kommentar from lagg_bestallning('Maja', $1::jsonb, $2)", [JSON.stringify([{ variant_id: "elefantstjarna", antal: 1 }]), "  Kan hämta på tisdag  "]);
+ok(r.rows?.[0]?.kommentar === "Kan hämta på tisdag", "kommentaren sparas, utan mellanslag runt om: " + err(r));
+r = await as("anna", "select kommentar from lagg_bestallning('Maja', $1::jsonb)", [JSON.stringify([{ variant_id: "elefantstjarna", antal: 1 }])]);
+ok(!r.error && r.rows[0].kommentar === null, "utan kommentar går det också: " + err(r));
+r = await as("anna", "select lagg_bestallning('Maja', $1::jsonb, $2)", [JSON.stringify([{ variant_id: "elefantstjarna", antal: 1 }]), "x".repeat(501)]);
+ok(/500 tecken/.test(err(r)), "för lång kommentar nekas");
 // Efterbeställning: Vasastansmotiven går att beställa fler än lagret, övriga varor inte.
 await db.exec("reset role; update variant set antal_totalt = 1 where id in ('morka-koppartalten', 'etiketter'); update artikel set efterbestallning = true where id = 'morka'");
 r = await as("anna", "select * from lagg_bestallning('Maja', $1::jsonb)", [JSON.stringify([{ variant_id: "morka-koppartalten", antal: 3 }])]);

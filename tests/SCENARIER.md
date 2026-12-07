@@ -36,7 +36,7 @@ Steg
 2. Lägger tre hängen i varukorgen: två ljusa och ett mörkt.
 3. Går till kassan, loggar in med e-post och kod.
 4. Försöker spara bara sitt eget namn, fyller sedan i förnamnet på barnet hen köper av, med liten bokstav.
-5. Lägger beställningen.
+5. Skriver en kommentar och lägger beställningen.
 
 Förväntat
 - Menyn visar **Logga in** innan inloggningen och köparens förnamn efteråt.
@@ -45,6 +45,7 @@ Förväntat
 - Kassan frågar "Vilket barn i 6C köper du av?" och har barnet från profilen ifyllt.
 - Varukorgen finns kvar efter inloggningen.
 - Barnets namn får stor bokstav.
+- Kommentaren syns på ordersidan (och för admin vid ordern och i packlistan).
 - Ordersidan visar ordernummer, QR-kod, knappen **Öppna Swish**, knappen **Jag har betalat** och hur länge varorna är reserverade. Swish-länken innehåller beloppet och ordernumret.
 - Varukorgen är tom efteråt. Menyn visar en pågående beställning, och startsidan säger att den väntar på betalning.
 

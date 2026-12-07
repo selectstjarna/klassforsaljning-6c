@@ -55,9 +55,11 @@ def s01(t):
     t.kolla("Vilket barn i 6C köper du av" in t.text(), "kassan frågar vilket barn man köper av")
     t.kolla(t.page.input_value("#barn-namn") == "Maja", "barnet från profilen är förifyllt med stor bokstav")
     t.kolla("120 kr" in t.text(), "kassan visar 120 kr")
+    t.page.fill("#best-kommentar", "Vi hämtar efter jobbet")
     t.bild("kassa-bestall", hela=True)
 
     nr = t.bestall()
+    t.kolla("Vi hämtar efter jobbet" in t.text(".kommentar"), "kommentaren syns på ordersidan")
     t.kolla(t.page.locator(".qr svg").count() == 1, f"ordersidan för {nr} har en QR-kod")
     href = t.page.get_attribute("text=Öppna Swish", "href") or ""
     t.kolla(href.startswith("https://app.swish.nu/1/p/sw/?sw=") and "amt=120" in href and nr in href, "Swish-länken har belopp och ordernummer")

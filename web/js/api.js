@@ -11,7 +11,7 @@ export async function skapaApi() {
   return DEMO ? demoApi() : supabaseApi();
 }
 
-const RAD_SELECT = "id, ordernummer, barn, status, summa_ore, rabatt_ore, skapad, anmald, betald, hamtad, hamttid, avbruten, mejl_betald, user_id, bestallning_rad(variant_id, antal)";
+const RAD_SELECT = "id, ordernummer, barn, status, summa_ore, rabatt_ore, skapad, anmald, betald, hamtad, hamttid, avbruten, mejl_betald, kommentar, user_id, bestallning_rad(variant_id, antal)";
 
 async function supabaseApi() {
   const { createClient } = await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm");
@@ -49,7 +49,7 @@ async function supabaseApi() {
       return data(sb.from("profil").select("*").eq("user_id", await uid()).maybeSingle());
     },
     sparaProfil: (namn, barn) => data(sb.rpc("spara_profil", { p_namn: namn, p_barn: barn })),
-    bestall: (barn, rader) => data(sb.rpc("lagg_bestallning", { p_barn: barn, p_rader: rader })),
+    bestall: (barn, rader, kommentar) => data(sb.rpc("lagg_bestallning", { p_barn: barn, p_rader: rader, p_kommentar: kommentar || null })),
     async minaBestallningar() {
       return data(sb.from("bestallning").select(RAD_SELECT).eq("user_id", await uid()).order("skapad", { ascending: false }));
     },
@@ -90,7 +90,7 @@ async function supabaseApi() {
 // ---------------------------------------------------------------------------
 // Demoläge: samma regler som i databasen, men allt ligger i webbläsarens localStorage.
 // ---------------------------------------------------------------------------
-const NYCKEL = "klassforsaljning-6c-demo-v22";
+const NYCKEL = "klassforsaljning-6c-demo-v23";
 export const DEMOKOD = "123456";
 
 function demoStart() {
@@ -188,12 +188,13 @@ function demoApi() {
       s.profiler = s.profiler.filter(p => p.user_id !== u.id).concat(rad);
       spara(); return klon(rad);
     },
-    async bestall(barn, rader) {
+    async bestall(barn, rader, kommentar) {
       await vanta();
       const u = inloggad();
       const p = s.profiler.find(x => x.user_id === u.id);
       if (!p) throw new Error("Fyll i ditt namn under Konto först.");
       if (!barn.trim()) throw new Error("Skriv vilket barn du köper av.");
+      if ((kommentar || "").length > 500) throw new Error("Kommentaren får vara högst 500 tecken.");
       const korg = {};
       rader.forEach(r => { if (r.antal > 0) korg[r.variant_id] = (korg[r.variant_id] || 0) + r.antal; });
       if (!Object.keys(korg).length) throw new Error("Varukorgen är tom.");
@@ -210,7 +211,7 @@ function demoApi() {
       while (s.bestallningar.some(b => b.ordernummer === nr));
       const b = {
         id: "o" + Date.now(), ordernummer: nr, user_id: u.id, barn: barn.trim(), status: "ny", summa_ore: summa, rabatt_ore: rabatt,
-        skapad: new Date().toISOString(), anmald: null, betald: null, hamtad: null, hamttid: null, avbruten: null, mejl_betald: null,
+        skapad: new Date().toISOString(), anmald: null, betald: null, hamtad: null, hamttid: null, avbruten: null, mejl_betald: null, kommentar: (kommentar || "").trim() || null,
         bestallning_rad: Object.entries(korg).map(([variant_id, antal]) => ({ variant_id, antal })),
       };
       s.bestallningar.push(b);

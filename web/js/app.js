@@ -47,7 +47,7 @@ let mina = [];            // den inloggades beställningar, för menyn och häls
 let korg = laddaKorg();   // { variantId: antal }
 let vyLage = lasVy();     // "bilder" eller "lista" på startsidan
 const login = { epost: "", skickad: false, fel: "", upptagen: false };
-let valtBarn = null, bestallFel = "", upptagen = false, nyssLagd = null;
+let valtBarn = null, bestallFel = "", upptagen = false, nyssLagd = null, kommentar = "";
 let forraAntal = 0;
 
 function laddaKorg() { try { return JSON.parse(localStorage.getItem(KORG)) || {}; } catch (e) { return {}; } }
@@ -546,7 +546,9 @@ function vyKassa() {
       <h2>Vilket barn i ${esc(CONFIG.klass)} köper du av?</h2>
       <label class="falt"><span>Barnets förnamn</span>
         <input type="text" id="barn-namn" autocomplete="off" autocapitalize="words" placeholder="Förnamn" value="${esc(valtBarn)}" required></label>
-      <p class="hint">Förnamnet räcker. När betalningen har kommit in packar vi varorna, och du hämtar dem ${esc(HAMTA)}.</p>
+      <label class="falt"><span>Kommentar <span class="hint">(frivilligt)</span></span>
+        <textarea id="best-kommentar" rows="2" maxlength="500" placeholder="Något vi behöver veta om beställningen?">${esc(kommentar)}</textarea></label>
+      <p class="hint">Förnamnet räcker. När betalningen har kommit in bokar du en tid och hämtar varorna ${esc(HAMTA)}.</p>
       ${bestallFel ? `<p class="err fel">${esc(bestallFel)}</p>` : ""}
       ${!p.ok ? `<p class="err fel">Rätta varukorgen först.</p>` : ""}
       <button class="knapp primar stor bred" type="submit"${!p.ok || forMycket || upptagen ? " disabled" : ""}>Lägg beställning${p.ok ? ` · ${kr(p.summa)}` : ""}</button>
@@ -561,7 +563,7 @@ function vyKassa() {
         <div class="box summering"><h2>Att betala</h2>
           <div class="mk-rad"><span>Varor</span><span>${p.ok ? kr(p.summa + p.rabatt) : "–"}</span></div>
           ${p.rabatt ? `<div class="mk-rad"><span>Mängdrabatt</span><span class="rabatt">−${kr(p.rabatt)}</span></div>` : ""}
-          <div class="mk-rad"><span>Leverans</span><span>Med barnet, 0 kr</span></div>
+          <div class="mk-rad"><span>Hämtning</span><span>Hos oss i Vasastan, 0 kr</span></div>
           <div class="mk-rad mk-tot"><span>Totalt</span><b>${p.ok ? kr(p.summa) : "–"}</b></div></div>
         <div class="box">${steg}</div>
       </aside></div>`;
@@ -639,6 +641,7 @@ async function vyOrder(nr) {
           <table class="tabell korgtabell"><tbody>${rader}</tbody></table>
           ${b.rabatt_ore ? `<div class="mk-rad"><span>Mängdrabatt</span><span class="rabatt">−${kr(b.rabatt_ore)}</span></div>` : ""}
           <div class="mk-rad mk-tot"><span>Summa</span><b>${kr(b.summa_ore)}</b></div>
+          ${b.kommentar ? `<p class="kommentar"><span class="hint">Din kommentar</span><br>${esc(b.kommentar)}</p>` : ""}
         </section>
       </div>
       <p class="knapprad"><a class="knapp" href="#/mina">Mina beställningar</a><a class="knapp" href="#/">Till sortimentet</a>
@@ -782,6 +785,7 @@ view.addEventListener("keydown", e => {
 view.addEventListener("focusin", e => { if (e.target.dataset?.antal) e.target.select(); });
 view.addEventListener("input", e => {
   if (e.target.id === "barn-namn") valtBarn = e.target.value;
+  if (e.target.id === "best-kommentar") kommentar = e.target.value;
 });
 // Datorn: huvudbilden visar motivet man pekar på i tabellen.
 view.addEventListener("mouseover", e => {
@@ -853,8 +857,8 @@ view.addEventListener("submit", async e => {
     upptagen = true; render();
     try {
       const rader = Object.entries(korg).map(([variant_id, antal]) => ({ variant_id, antal }));
-      const b = await api.bestall(barn, rader);
-      korg = {}; sparaKorg(); valtBarn = null; nyssLagd = b.ordernummer;
+      const b = await api.bestall(barn, rader, kommentar.trim());
+      korg = {}; sparaKorg(); valtBarn = null; kommentar = ""; nyssLagd = b.ordernummer;
       // Köpte man av ett annat barn än i profilen blir det barnet förvalt nästa gång.
       if (barn !== profilBarn()) await api.sparaProfil(profil.namn, [barn]);
       profil = await api.profil();

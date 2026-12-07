@@ -492,3 +492,5 @@ body.korgrad #toast { bottom: 120px; }
 .hamta .bokad svg { width: 20px; height: 20px; color: var(--bra); }
 .hamt-val { display: grid; grid-template-columns: 2fr 1fr; gap: 10px; }
 .hamt-val select { width: 100%; }
+.falt textarea { width: 100%; padding: 8px 12px; border: 1px solid #CFCAC0; border-radius: var(--r); background: #fff; font: inherit; font-size: 16px; resize: vertical; }
+.kommentar { margin: 10px 0 0; white-space: pre-wrap; }

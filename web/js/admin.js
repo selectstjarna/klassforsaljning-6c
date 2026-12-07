@@ -85,7 +85,7 @@ function vyOrdrar() {
       <td class="nowrap">${datum(b.skapad)}</td>
       <td>${esc(b.profil?.namn || "")}<br><a href="mailto:${esc(b.profil?.epost || "")}?subject=${encodeURIComponent("Julsaker 6C, order " + b.ordernummer)}">${esc(b.profil?.epost || "")}</a></td>
       <td>${esc(b.barn)}${barnMark(b.barn)}</td>
-      <td class="varor">${esc(varuText(katalog, b.bestallning_rad))}</td>
+      <td class="varor">${esc(varuText(katalog, b.bestallning_rad))}${b.kommentar ? `<br><span class="kommentar" title="Kommentar från köparen">💬 ${esc(b.kommentar)}</span>` : ""}</td>
       <td class="num">${kr(b.summa_ore)}</td>
       <td>${statusPill(b)}${b.status === "betald" ? `<br><b class="hamttid">${b.hamttid ? "Hämtar " + esc(hamtText(b.hamttid)) : '<span class="hint">Ingen tid bokad</span>'}</b>` : ""}${mejlInfo(b)}</td>
       <td><div class="btns">${atgarder(b)}</div></td></tr>`).join("");
@@ -119,6 +119,7 @@ function vyPacklista() {
       .map(({ v, n }) => `<tr${katalog.kvar[v.id] < 0 ? ' class="over" title="Beställt fler än lagret"' : ""}><td>${esc(artikel(v.artikel_id).namn)}</td><td>${esc(v.motiv)}${katalog.kvar[v.id] < 0 ? ' <b class="over">saknas i lager</b>' : ""}</td><td class="num">${n}</td></tr>`).join("");
     return `<section class="block"><div class="block-head"><h2>${esc(g.namn)}${forsta(g) !== "9" ? ` <span class="hint">hämtar ${esc(hamtText(forsta(g)))}</span>` : ""}</h2>
         <span class="hint">${g.ordrar.map(b => `${esc(b.ordernummer)} (köper av ${esc(b.barn)}${barnMark(b.barn)}${b.status === "ny" ? ", obetald" : b.status === "anmald" ? ", ej avstämd" : ""})`).join(", ")}</span></div>
+      ${g.ordrar.filter(b => b.kommentar).map(b => `<p class="kommentar">💬 ${esc(b.ordernummer)}: ${esc(b.kommentar)}</p>`).join("")}
       <table class="grid"><thead><tr><th>Vara</th><th>Motiv</th><th class="num">Antal</th></tr></thead><tbody>${rader}</tbody></table>
       </section>`;
   }).join("");

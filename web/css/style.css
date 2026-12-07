@@ -259,3 +259,5 @@ table.grid { width: 100%; border-collapse: collapse; font-variant-numeric: tabul
 /* Beställt fler än lagret */
 .grid tr.over td { background: var(--bad-bg); }
 b.over { color: var(--bad); }
+.kommentar { color: var(--warn); font-size: 13.5px; white-space: pre-wrap; }
+p.kommentar { margin: 6px 12px; }
