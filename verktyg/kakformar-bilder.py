@@ -1,7 +1,6 @@
 # Gör produktbilderna på kakformarna (stämplarna) i web/img. Ändra UP om du kör om skriptet.
 # Bilderna bearbetas lätt (se lattbearbeta): träbordet och skuggan blir kvar som i fotot.
-# Masken nedan används bara för att beskära likadant runt varje form. Den äldre friläggningen
-# (frilagg) används fortfarande för setbilden. Kräver numpy, pillow och scipy.
+# Masken nedan används bara för att beskära likadant runt varje form. Kräver numpy, pillow och scipy.
 import os, sys
 from PIL import Image, ImageOps
 import numpy as np
@@ -137,21 +136,23 @@ def gor(fil, nyckel, rot=0):
 TROSKEL_SET = 0.17
 
 
-def gor_set():
-    # Stämpel och utstickare bredvid varandra, 4:3.
-    ra = ladda("6375289b")
-    # Utstickarens tunna vägg är blank i kanten: lite högre tröskel så att den kommer med hel.
-    a, hard = frilagg(jamna_ljuset(ra), ra, troskel=TROSKEL_SET)
+def gor_set(fil="a10338ca"):
+    """Stämpel och utstickare bredvid varandra, med samma lätta bearbetning som de andra bilderna.
+    Bilden visas som liten tumnagel med bildtext och i stort format (hela bilden), så formatet
+    följer fotot: formerna med lite marginal runt om."""
+    ra = ladda(fil)
+    hard, _ = stampelmask(jamna_ljuset(ra), troskel=TROSKEL, krymp=5)
+    a = lattbearbeta(ra)
     ys, xs = np.nonzero(hard)
     x0, x1, y0, y1 = xs.min(), xs.max(), ys.min(), ys.max()
-    bw = int((x1 - x0) * 1.14); bh = int(bw * 3 / 4)
-    cx, cy = (x0 + x1) // 2, (y0 + y1) // 2
-    duk = np.tile(PAPPER, (bh, bw, 1))
     h, w, _ = a.shape
-    sx0, sy0 = cx - bw // 2, cy - bh // 2
-    ix0, iy0, ix1, iy1 = max(0, sx0), max(0, sy0), min(w, sx0 + bw), min(h, sy0 + bh)
-    duk[iy0 - sy0:iy1 - sy0, ix0 - sx0:ix1 - sx0] = a[iy0:iy1, ix0:ix1]
-    spara(duk, UT + "kakformar-set.jpg", storlek=(1200, 900), vinjettstyrka=0.08)
+    m = int(0.06 * max(x1 - x0, y1 - y0))
+    sx0, sx1 = max(0, x0 - m), min(w, x1 + m)
+    sy0, sy1 = max(0, y0 - m), min(h, y1 + m)
+    ut = a[sy0:sy1, sx0:sx1]
+    im = Image.fromarray(np.clip(ut, 0, 255).astype(np.uint8))
+    im = im.resize((1400, round(1400 * im.height / im.width)), Image.LANCZOS)
+    im.save(UT + "kakformar-set.jpg", quality=86, optimize=True, progressive=True)
 
 
 if __name__ == "__main__":
