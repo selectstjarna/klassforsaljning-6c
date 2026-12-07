@@ -51,10 +51,11 @@ till försäljningens egen Gmail.
 
 ## Betalflödet
 
-`ny` (beställd, varorna hålls 60 minuter) → `anmald` (köparen trycker *Jag har betalat*) →
-`betald` (Joel har stämt av; köparen får mejl om att varorna skickas med barnet till skolan) →
+`ny` (beställd; varorna hålls tills Joel har stämt av Swish) → `betald` (Joel har stämt av; köparen får mejl om att varorna skickas med barnet till skolan) →
 `hamtad` (visas som *Lämnad*: påsen är lämnad till barnet i skolan; köparen får ett mejl till,
-`mejl_lamnad`). Eller `avbruten`. Köparen kan bara avbryta medan beställningen är `ny`.
+`mejl_lamnad`). Eller `avbruten`. Köparen kan avbryta tills beställningen är betald. Obetalda
+släpps bara när Joel trycker *Släpp* på adminsidan (`slapp_obetalda()`, minst en timme gamla).
+Statusen `anmald` (från när köparen själv anmälde betalningen) används inte längre och visas som obetald.
 Packlistan har en påse per order, grupperad per barn.
 
 Före den 7 december 2026 hämtade köparna hos Joel. Kvar i databasen från det, men oanvänt av

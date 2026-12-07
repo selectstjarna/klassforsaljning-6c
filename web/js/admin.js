@@ -1,6 +1,6 @@
 // Adminsidan: ordrar, packlista per köpare, lager och priser, avstämning av barnnamn.
 import { skapaApi, DEMO, DEMOKOD } from "./api.js";
-import { esc, kr, datum, statusPill, varuText, toast, normNamn, STATUS, bekraftat, visadStatus, utgangen, versionText } from "./ui.js";
+import { esc, kr, datum, statusPill, varuText, toast, normNamn, STATUS, bekraftat, visadStatus, versionText } from "./ui.js";
 import { CONFIG } from "./config.js";
 import { pristext } from "./pricing.js";
 
@@ -21,15 +21,13 @@ async function ladda() {
 // ---------------------------------------------------------------------------
 // Ordrar
 // ---------------------------------------------------------------------------
-const st = b => visadStatus(b);  // "utgangen" för en ny beställning vars reservation gått ut
+const st = b => visadStatus(b);  // "anmald" (från förr) visas som "ny"
 const BETALD = ["betald", "hamtad"];
 const FILTER = {
-  aktiva: ["Alla aktiva", b => !["avbruten", "utgangen"].includes(st(b))],
-  anmald: ["Att stämma av", b => st(b) === "anmald"],
-  ny: ["Väntar på betalning", b => st(b) === "ny"],
+  aktiva: ["Alla aktiva", b => st(b) !== "avbruten"],
+  ny: ["Obetalda", b => st(b) === "ny"],
   betald: ["Att lämna", b => st(b) === "betald"],
   hamtad: ["Lämnade", b => st(b) === "hamtad"],
-  utgangen: ["Utgångna", b => st(b) === "utgangen"],
   avbruten: ["Avbrutna", b => st(b) === "avbruten"],
   alla: ["Alla", () => true],
 };
@@ -44,10 +42,8 @@ function atgarder(b) {
   const knapp = (status, text, extra = "") => `<button class="btn small ${extra}" type="button" data-a="status" data-id="${esc(b.id)}" data-s="${status}">${text}</button>`;
   const mejl = typ => `<button class="btn small" type="button" data-a="mejl" data-id="${esc(b.id)}" data-typ="${typ}">Skicka mejlet</button>`;
   return {
-    ny: knapp("betald", "Betald") + knapp("avbruten", "Avbryt", "danger"),
-    utgangen: knapp("betald", "Betald") + knapp("avbruten", "Avbryt", "danger"),
-    anmald: knapp("betald", "Betald", "primary") + knapp("ny", "Ångra anmälan") + knapp("avbruten", "Avbryt", "danger"),
-    betald: knapp("hamtad", "Lämnad", "primary") + knapp(b.anmald ? "anmald" : "ny", "Ångra betald") + (b.mejl_betald ? "" : mejl("betald")),
+    ny: knapp("betald", "Betald", "primary") + knapp("avbruten", "Avbryt", "danger"),
+    betald: knapp("hamtad", "Lämnad", "primary") + knapp("ny", "Ångra betald") + (b.mejl_betald ? "" : mejl("betald")),
     hamtad: knapp("betald", "Ångra lämnad") + (b.mejl_lamnad ? "" : mejl("lamnad")),
     avbruten: knapp("ny", "Återställ"),
   }[st(b)];
@@ -69,16 +65,26 @@ async function meddela(b, typ) {
   } catch (e) { toast(e.message, true); return ""; }
 }
 
+// Obetalda som är äldre än en timme kan släppas när Swish är avstämd. Raden visar vilka det gäller.
+const SLAPP_MIN = 60;
+const slappbara = () => ordrar.filter(b => st(b) === "ny" && Date.now() - new Date(b.skapad).getTime() > SLAPP_MIN * 60e3);
+function slappRad() {
+  const l = slappbara();
+  if (!l.length) return "";
+  return `<div class="slapp"><span><b>${l.length} obetalda äldre än en timme:</b> ${l.map(b => `${esc(b.ordernummer)} ${esc(b.profil?.namn || "")} ${kr(b.summa_ore)}`).join(" · ")}</span>
+    <button class="btn small danger" type="button" data-a="slapp">Släpp ${l.length === 1 ? "den" : `alla ${l.length}`}</button></div>`;
+}
+
 function vyOrdrar() {
   const summa = f => ordrar.filter(f).reduce((n, b) => n + b.summa_ore, 0);
   const antal = f => ordrar.filter(f).length;
   const stats = [
-    ["Att stämma av", FILTER.anmald[1]], ["Väntar på betalning", FILTER.ny[1]], ["Att lämna", FILTER.betald[1]],
+    ["Obetalda", FILTER.ny[1]], ["Att lämna", FILTER.betald[1]],
   ].map(([t, f]) => `<div class="stat"><dt>${t}</dt><dd>${antal(f)} st · ${kr(summa(f))}</dd></div>`).join("")
     + `<div class="stat"><dt>Betalt totalt</dt><dd>${kr(summa(b => BETALD.includes(b.status)))}</dd></div>`;
   const q = sok.trim().toLowerCase();
   let lista = ordrar.filter(FILTER[filter][1]).filter(b => !q || [b.ordernummer, b.barn, b.profil?.namn, b.profil?.epost].some(x => String(x || "").toLowerCase().includes(q)));
-  lista = ["ny", "anmald", "aktiva"].includes(filter) ? lista : lista.slice().reverse();
+  lista = ["ny", "aktiva"].includes(filter) ? lista : lista.slice().reverse();
   // Att lämna: i bokstavsordning efter barnet, som i packlistan.
   if (filter === "betald") lista = lista.slice().sort((a, b) => a.barn.localeCompare(b.barn, "sv"));
   const rader = lista.map(b => `<tr>
@@ -91,18 +97,19 @@ function vyOrdrar() {
       <td>${statusPill(b)}${mejlInfo(b)}</td>
       <td><div class="btns">${atgarder(b)}</div></td></tr>`).join("");
   return `<dl class="stats">${stats}</dl>
+    ${slappRad()}
     <div class="filter">${Object.entries(FILTER).map(([k, [t]]) => `<button class="btn small" type="button" data-a="filter" data-f="${k}" aria-pressed="${filter === k}">${t}</button>`).join("")}
       <input type="search" id="sok" placeholder="Sök order, namn, barn, e-post" value="${esc(sok)}"></div>
     <div class="block scroll"><table class="grid"><thead><tr><th>Order</th><th>Lagd</th><th>Köpare</th><th>Barn</th><th>Varor</th><th class="num">Summa</th><th>Status</th><th></th></tr></thead>
     <tbody>${rader || `<tr><td colspan="8" class="hint">Inga beställningar här.</td></tr>`}</tbody></table></div>
-    <p class="hint">Jämför ordernumret i Swish-meddelandet med listan och tryck Betald, så får köparen ett mejl om att varorna skickas med barnet till skolan. Packa en påse per order (se Packlista) och tryck Lämnad när påsen har kommit fram, så får köparen ett mejl till. Obetalda beställningar släpper varorna efter en timme om köparen inte har anmält betalningen. Barn med ✓ är avstämda mot klasslistan under fliken Barn.</p>`;
+    <p class="hint">Jämför ordernumret i Swish-meddelandet med listan och tryck Betald, så får köparen ett mejl om att varorna skickas med barnet till skolan. Packa en påse per order (se Packlista) och tryck Lämnad när påsen har kommit fram, så får köparen ett mejl till. Obetalda beställningar håller varorna tills du släpper dem: stäm av Swish först och tryck sedan Släpp. Barn med ✓ är avstämda mot klasslistan under fliken Barn.</p>`;
 }
 
 // ---------------------------------------------------------------------------
 // Packlista
 // ---------------------------------------------------------------------------
 function vyPacklista() {
-  const aktuella = ordrar.filter(b => b.status === "betald" || (medObetalda && ["ny", "anmald"].includes(st(b))));
+  const aktuella = ordrar.filter(b => b.status === "betald" || (medObetalda && st(b) === "ny"));
   // En påse per order, märkt med ordernummer och barn. Påsarna grupperas per barn i bokstavsordning,
   // så att allt som ska till samma barn i skolan hamnar ihop.
   const perBarn = new Map();
@@ -116,7 +123,7 @@ function vyPacklista() {
   const block = [...perBarn.values()].sort((a, b) => a.barn.localeCompare(b.barn, "sv")).map(g => {
     const rader = g.ordrar.map(b => sortera(b.bestallning_rad).map(({ v, n }, i) => {
       const over = katalog.kvar[v.id] < 0;
-      const forsta = i === 0 ? `<td rowspan="${b.bestallning_rad.length}" class="pase"><b>${esc(b.ordernummer)}</b><br>${esc(b.profil?.namn || "")}${b.status === "ny" ? '<br><span class="hint">obetald</span>' : b.status === "anmald" ? '<br><span class="hint">ej avstämd</span>' : ""}${b.kommentar ? `<br><span class="kommentar">💬 ${esc(b.kommentar)}</span>` : ""}</td>` : "";
+      const forsta = i === 0 ? `<td rowspan="${b.bestallning_rad.length}" class="pase"><b>${esc(b.ordernummer)}</b><br>${esc(b.profil?.namn || "")}${st(b) === "ny" ? '<br><span class="hint">obetald</span>' : ""}${b.kommentar ? `<br><span class="kommentar">💬 ${esc(b.kommentar)}</span>` : ""}</td>` : "";
       return `<tr class="${i === 0 ? "ny-pase" : ""}${over ? " over" : ""}"${over ? ' title="Beställt fler än lagret"' : ""}>${forsta}<td>${esc(artikel(v.artikel_id).namn)}</td><td>${esc(v.motiv)}${over ? ' <b class="over">saknas i lager</b>' : ""}</td><td class="num">${n}</td></tr>`;
     }).join("")).join("");
     return `<section class="block"><div class="block-head"><h2>${esc(g.barn)}${barnMark(g.barn)}</h2>
@@ -134,7 +141,7 @@ function vyPacklista() {
 // ---------------------------------------------------------------------------
 function vyLager() {
   const bestallt = {};
-  ordrar.filter(b => !["avbruten", "utgangen"].includes(st(b))).forEach(b => b.bestallning_rad.forEach(r => { bestallt[r.variant_id] = (bestallt[r.variant_id] || 0) + r.antal; }));
+  ordrar.filter(b => st(b) !== "avbruten").forEach(b => b.bestallning_rad.forEach(r => { bestallt[r.variant_id] = (bestallt[r.variant_id] || 0) + r.antal; }));
   const artiklar = sorterade(katalog.artiklar).map(a => {
     const rader = sorterade(katalog.varianter.filter(v => v.artikel_id === a.id)).map(v => `<tr${katalog.kvar[v.id] < 0 ? ' class="over"' : ""}>
         <td>${v.motiv ? `<input type="text" value="${esc(v.motiv)}" data-variant="${esc(v.id)}" data-falt="motiv" aria-label="Motiv">` : '<span class="hint">(inget motiv)</span>'}</td>
@@ -181,7 +188,7 @@ function vyBarn() {
     if (order) { b.ordrar++; if (BETALD.includes(order.status)) b.betalt += order.summa_ore; }
   };
   profiler.forEach(p => (p.barn || []).forEach(n => lagg(n, p.namn, false)));
-  ordrar.filter(b => !["avbruten", "utgangen"].includes(st(b))).forEach(b => lagg(b.barn, b.profil?.namn, b));
+  ordrar.filter(b => st(b) !== "avbruten").forEach(b => lagg(b.barn, b.profil?.namn, b));
   const rader = [...barn.entries()].sort((a, b) => a[0].localeCompare(b[0], "sv")).map(([k, b]) => {
     const a = avstamning.find(x => x.namn_norm === k);
     const status = a ? a.status : "";
@@ -275,6 +282,16 @@ view.addEventListener("click", async e => {
     else if (a === "filter") { filter = el.dataset.f; render(); }
     else if (a === "ladda") { await ladda(); render(); toast("Uppdaterat."); }
     else if (a === "skrivut") window.print();
+    else if (a === "slapp") {
+      const l = slappbara();
+      if (!bekraftat(el, `Släpp ${l.length} st? Tryck igen`)) return;
+      el.disabled = true;
+      try {
+        const slappta = await api.admin.slappObetalda(SLAPP_MIN);
+        await ladda(); render();
+        toast(`${slappta.length} ${slappta.length === 1 ? "beställning släppt" : "beställningar släppta"}. De finns under Avbrutna.`);
+      } catch (e) { el.disabled = false; toast(e.message, true); }
+    }
     else if (a === "status") {
       const b = ordrar.find(x => x.id === el.dataset.id);
       if (el.dataset.s === "avbruten" && !bekraftat(el, "Säker?")) return;
@@ -340,7 +357,7 @@ async function start() {
     d.hidden = false;
     d.innerHTML = `<div class="wrap">Testversion med en egen testdatabas. Mejl går bara till testadresser och är märkta [TEST].</div>`;
   }
-  document.getElementById("version").textContent = versionText() + (CONFIG.miljo !== "produktion" ? " · " + CONFIG.miljo : "");
+  document.getElementById("version").textContent = versionText() + (CONFIG.miljo && CONFIG.miljo !== "produktion" ? " · " + CONFIG.miljo : "");
   await startInloggad();
 }
 

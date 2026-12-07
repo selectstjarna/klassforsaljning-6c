@@ -203,12 +203,6 @@ class T:
         self.vanta()
         return re.search(r"Order (\w{4})", self.page.inner_text("#view .ordernr")).group(1)
 
-    def anmal_betalning(self, nr):
-        self.oppna("/order/" + nr)
-        self.page.click('[data-a="anmal"]')
-        self.page.wait_for_selector("#view .pill:has-text('Betalningen stäms av')")
-        self.vanta()
-
     def admin_status(self, nr, status):
         """På adminsidan: tryck knappen som sätter ordern till status."""
         self.page.click(f'tr:has-text("{nr}") [data-s="{status}"]')

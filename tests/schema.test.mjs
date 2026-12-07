@@ -62,12 +62,12 @@ ok(await pris("hangen", 1) === 4500, "1 hänge 45 kr");
 ok(await pris("hangen", 3) === 12000, "3 hängen 120 kr");
 ok(await pris("hangen", 4) === 16500, "4 hängen 165 kr");
 ok(await pris("hangen", 6) === 24000, "6 hängen 240 kr");
-ok(await pris("coasters", 1) === 4500, "1 glasunderlägg 45 kr");
-ok(await pris("coasters", 4) === 14000, "4 glasunderlägg 140 kr");
-ok(await pris("coasters", 5) === 18500, "5 glasunderlägg 140 + 45 = 185 kr");
-ok(await pris("coasters", 6) === 18000, "6 glasunderlägg 180 kr");
-ok(await pris("coasters", 8) === 27000, "8 glasunderlägg 180 + 90 = 270 kr (billigare än 4 + 4)");
-ok(await pris("coasters", 10) === 32000, "10 glasunderlägg 180 + 140 = 320 kr");
+ok(await pris("coasters", 1) === 3500, "1 glasunderlägg 35 kr");
+ok(await pris("coasters", 4) === 12000, "4 glasunderlägg 120 kr");
+ok(await pris("coasters", 5) === 15500, "5 glasunderlägg 120 + 35 = 155 kr");
+ok(await pris("coasters", 6) === 19000, "6 glasunderlägg 120 + 70 = 190 kr (6 för 180 finns inte längre)");
+ok(await pris("coasters", 8) === 24000, "8 glasunderlägg 2 × 120 = 240 kr");
+ok(await pris("elefant", 1) === 4000, "stjärnhänge med elefant 40 kr");
 ok(await pris("kakformar", 3) === 12000, "3 kakformar 120 kr");
 ok(await pris("etiketter", 2) === 13000, "två 10-pack etiketter 130 kr");
 
@@ -89,13 +89,13 @@ ok(r.rows?.[0]?.epost === "anna@x.se" && r.rows[0].barn.length === 1, "profil sp
 r = await as("anna", "select * from lagg_bestallning('Maja Ek', $1::jsonb)", [JSON.stringify([
   { variant_id: "ljusa-stadsbiblioteket", antal: 2 }, { variant_id: "kakformar-norra-tornen", antal: 2 }, { variant_id: "coasters-runda-koppartalten", antal: 4 }, { variant_id: "coasters-tak-koppartalten", antal: 2 }])]);
 const o1 = r.rows?.[0];
-ok(o1 && o1.summa_ore === 9000 + 9000 + 18000 && o1.rabatt_ore === 9000, "2 hängen + 2 kakformar blandas inte: 90 + 90 + 180 = 360 kr, rabatt 90 kr på glasunderläggen (" + (o1 ? o1.summa_ore + "/" + o1.rabatt_ore : r.error) + ")");
+ok(o1 && o1.summa_ore === 9000 + 9000 + 19000 && o1.rabatt_ore === 2000, "2 hängen + 2 kakformar blandas inte: 90 + 90 + 190 = 370 kr, rabatt 20 kr på glasunderläggen (" + (o1 ? o1.summa_ore + "/" + o1.rabatt_ore : r.error) + ")");
 ok(/^[A-HJKMNP-Z2-9]{4}$/.test(o1?.ordernummer || ""), "ordernummer " + o1?.ordernummer);
 // En prisgrupp som bara säljs i paket: tillfälligt bara 6-pack för glasunderläggen.
-await db.exec("reset role; delete from prisniva where prisgrupp = 'coasters' and antal < 6");
+await db.exec("reset role; delete from prisniva where prisgrupp = 'coasters'; insert into prisniva values ('coasters', 6, 18000)");
 r = await as("anna", "select * from lagg_bestallning('Maja Ek', $1::jsonb)", [JSON.stringify([{ variant_id: "coasters-runda-koppartalten", antal: 3 }, { variant_id: "coasters-tak-koppartalten", antal: 2 }])]);
 ok(/Glasunderlägg går inte/.test(err(r)), "5 st nekas när bara 6-pack finns: " + err(r));
-await db.exec("reset role; insert into prisniva (prisgrupp, antal, pris_ore) values ('coasters', 1, 4500), ('coasters', 4, 14000)");
+await db.exec("reset role; delete from prisniva where prisgrupp = 'coasters'; insert into prisniva (prisgrupp, antal, pris_ore) values ('coasters', 1, 3500), ('coasters', 4, 12000)");
 r = await as("anna", "select * from lagg_bestallning('Maja Ek', $1::jsonb)", [JSON.stringify([{ variant_id: "ljusa-stadsbiblioteket", antal: 99 }])]);
 ok(/bara 98 kvar/.test(err(r)), "överbeställning nekas: " + err(r));
 await db.exec("reset role; update artikel set synlig = false where id = 'band'");
@@ -128,7 +128,7 @@ ok(r.rows?.[0]?.epost === "anna@x.se", "Joel ser förälderns e-post");
 r = await as("joel", "select status from satt_status($1,'betald')", [o1.id]);
 ok(r.rows?.[0]?.status === "betald", "Joel markerar betald");
 r = await as("anna", "select avbryt_bestallning($1)", [o1.id]);
-ok(/redan anmält/.test(err(r)), "Anna kan inte avbryta betald: " + err(r));
+ok(/redan avstämd/.test(err(r)), "Anna kan inte avbryta betald: " + err(r));
 r = await as("joel", "select status from satt_status($1,'avbruten')", [o1.id]);
 r = await as("anon", "select kvar from lager() where variant_id='ljusa-stadsbiblioteket'");
 ok(r.rows?.[0]?.kvar === 100, "avbruten order ger tillbaka lagret");
@@ -155,18 +155,9 @@ const kvar = async id => (await db.query("select kvar from lager() where variant
 r = await as("anna", "select * from lagg_bestallning('Maja', $1::jsonb)", [JSON.stringify([{ variant_id: "ljusa-matteuskyrkan", antal: 2 }])]);
 const o3 = r.rows[0];
 ok(await kvar("ljusa-matteuskyrkan") === 1, "ny beställning reserverar varorna");
-r = await as("per", "select markera_betald($1)", [o3.id]);
-ok(/finns inte/.test(err(r)), "Per kan inte anmäla betalning för Annas order");
-// låt reservationen gå ut
-await db.exec(`reset role; update bestallning set skapad = now() - interval '61 minutes' where id='${o3.id}'`);
-ok(await kvar("ljusa-matteuskyrkan") === 3, "efter 60 minuter utan anmäld betalning släpps varorna");
-r = await as("anna", "select status, anmald is not null a from markera_betald($1)", [o3.id]);
-ok(r.rows?.[0]?.status === "anmald" && r.rows[0].a, "anmäla betalning efter utgången reservation går när varorna finns kvar");
-ok(await kvar("ljusa-matteuskyrkan") === 1, "anmäld betalning håller varorna igen");
+// En obetald beställning släpps inte av sig själv, bara när Joel släpper den.
 await db.exec(`reset role; update bestallning set skapad = now() - interval '5 hours' where id='${o3.id}'`);
-ok(await kvar("ljusa-matteuskyrkan") === 1, "anmäld betalning släpps inte efter en timme");
-r = await as("anna", "select avbryt_bestallning($1)", [o3.id]);
-ok(/redan anmält/.test(err(r)), "kan inte avbryta efter anmäld betalning");
+ok(await kvar("ljusa-matteuskyrkan") === 1, "en obetald beställning håller varorna även efter flera timmar");
 await db.exec("reset role; insert into installning values ('hamtadress', 'Testgatan 1') on conflict do nothing");
 r = await as("anna", "select hamtadress() a");
 ok(r.rows?.[0]?.a === null, "adressen visas inte innan betalningen är avstämd");
@@ -174,6 +165,8 @@ r = await as("anna", "select boka_hamtning($1, (current_date + 1 + time '19:00')
 ok(/avstämd/.test(err(r)), "kan inte boka hämtning innan betalningen är avstämd");
 r = await as("joel", "select status, betald is not null b from satt_status($1,'betald')", [o3.id]);
 ok(r.rows?.[0]?.status === "betald" && r.rows[0].b, "Joel stämmer av betalningen");
+r = await as("anna", "select avbryt_bestallning($1)", [o3.id]);
+ok(/redan avstämd/.test(err(r)), "köparen kan inte avbryta efter att betalningen är avstämd: " + err(r));
 r = await as("anna", "select hamtadress() a");
 ok(r.rows?.[0]?.a === "Testgatan 1", "när betalningen är avstämd får köparen adressen");
 r = await as("per", "select hamtadress() a");
@@ -211,16 +204,27 @@ for (const gammal of ["skickad", "klar"]) {
   ok(/Okänd status/.test(err(r)), `${gammal} finns inte längre`);
 }
 ok(await kvar("ljusa-matteuskyrkan") === 1, "en betald order håller fortfarande varorna");
-// utgången reservation och varorna har tagit slut
+// Joel släpper obetalda beställningar som är äldre än en timme
 r = await as("per", "select * from lagg_bestallning('Olle', $1::jsonb)", [JSON.stringify([{ variant_id: "ljusa-matteuskyrkan", antal: 1 }])]);
 const o4 = r.rows[0];
-await db.exec(`reset role; update bestallning set skapad = now() - interval '2 hours' where id='${o4.id}'`);
+ok(await kvar("ljusa-matteuskyrkan") === 0, "den sista varan är upptagen av Pers obetalda beställning");
+r = await as("per", "select slapp_obetalda(60)");
+ok(/Bara admin/.test(err(r)), "bara admin kan släppa beställningar");
+r = await as("joel", "select slapp_obetalda(30)");
+ok(/minst en timme/.test(err(r)), "en beställning hålls minst en timme: " + err(r));
+r = await as("joel", "select ordernummer from slapp_obetalda(60)");
+ok(r.rows?.length === 0, "en beställning som är yngre än en timme släpps inte");
+await db.exec(`reset role; update bestallning set skapad = now() - interval '61 minutes' where id='${o4.id}'`);
+r = await as("joel", "select ordernummer from slapp_obetalda()");
+ok(r.rows?.length === 1 && r.rows[0].ordernummer === o4.ordernummer, "Joel släpper den obetalda beställningen som är äldre än en timme: " + err(r));
+ok(await kvar("ljusa-matteuskyrkan") === 1, "varan är ledig igen efter släppet");
+r = await as("per", "select status from bestallning where id = $1", [o4.id]);
+ok(r.rows?.[0]?.status === "avbruten", "den släppta beställningen är avbruten för köparen");
+ok((await as("joel", "select ordernummer from slapp_obetalda()")).rows?.length === 0, "betalda beställningar släpps aldrig");
 r = await as("anna", "select * from lagg_bestallning('Maja', $1::jsonb)", [JSON.stringify([{ variant_id: "ljusa-matteuskyrkan", antal: 1 }])]);
-ok(!r.error, "den utgångna reservationen gav plats åt en ny beställning");
-r = await as("per", "select markera_betald($1)", [o4.id]);
-ok(/hann ta slut/.test(err(r)), "anmälan efter utgången reservation nekas när varan är slut: " + err(r));
+ok(!r.error, "den släppta varan gick att beställa igen");
 r = await as("joel", "select satt_status($1,'betald')", [o4.id]);
-ok(/inte kvar/.test(err(r)), "Joel kan inte heller markera den betald när varan är slut");
+ok(/inte kvar/.test(err(r)), "en släppt beställning kan inte markeras betald när varan har tagit slut");
 // Kommentar till beställningen
 r = await as("anna", "select kommentar from lagg_bestallning('Maja', $1::jsonb, $2)", [JSON.stringify([{ variant_id: "elefantstjarna", antal: 1 }]), "  Kan hämta på tisdag  "]);
 ok(r.rows?.[0]?.kommentar === "Kan hämta på tisdag", "kommentaren sparas, utan mellanslag runt om: " + err(r));
@@ -236,9 +240,8 @@ const o5 = r.rows?.[0];
 ok(await kvar("morka-koppartalten") === -2, "admin ser att det är beställt 2 fler än lagret");
 r = await as("anna", "select * from lagg_bestallning('Maja', $1::jsonb)", [JSON.stringify([{ variant_id: "etiketter", antal: 2 }])]);
 ok(/bara 1 kvar/.test(err(r)), "etiketter stoppas fortfarande vid slut: " + err(r));
-await db.exec(`reset role; update bestallning set skapad = now() - interval '2 hours' where id='${o5.id}'`);
-r = await as("anna", "select status from markera_betald($1)", [o5.id]);
-ok(r.rows?.[0]?.status === "anmald", "anmälan efter utgången reservation går för efterbeställda varor: " + err(r));
+r = await as("joel", "select status from satt_status($1, 'betald')", [o5.id]);
+ok(r.rows?.[0]?.status === "betald", "efterbeställda varor kan markeras betalda fast lagret inte räcker: " + err(r));
 await db.exec("reset role; update artikel set efterbestallning = false where id = 'morka'");
 r = await as("per", "select * from lagg_bestallning('Olle', $1::jsonb)", [JSON.stringify([{ variant_id: "morka-koppartalten", antal: 1 }])]);
 ok(/bara 0 kvar/.test(err(r)), "med efterbeställning avslagen stoppas mörka hängen igen: " + err(r));

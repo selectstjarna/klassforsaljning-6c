@@ -46,7 +46,7 @@ Förväntat
 - Varukorgen finns kvar efter inloggningen.
 - Barnets namn får stor bokstav.
 - Kommentaren syns på ordersidan (och för admin vid ordern och i packlistan).
-- Ordersidan visar ordernummer, QR-kod, knappen **Öppna Swish**, knappen **Jag har betalat** och hur länge varorna är reserverade. Swish-länken innehåller beloppet och ordernumret.
+- Ordersidan visar ordernummer, QR-kod och knappen **Öppna Swish**, och påminner kort om ordernumret i Swish-meddelandet. Swish-länken innehåller beloppet och ordernumret. Det finns ingen knapp **Jag har betalat**: ordersidan säger att man inte behöver göra något mer efter Swish.
 - Varukorgen är tom efteråt. Menyn visar en pågående beställning, och startsidan säger att den väntar på betalning.
 
 ### S02 · Återkommande köpare köper av ett annat barn
@@ -99,25 +99,25 @@ Förväntat
 Steg
 1. Lägger en beställning.
 2. Trycker **Avbryt beställningen** och sedan en gång till för att bekräfta.
-3. Lägger en ny beställning och trycker **Jag har betalat**.
+3. Lägger en ny beställning, som admin markerar som betald.
 
 Förväntat
 - Första trycket frågar, och det andra avbryter.
 - Statusen blir Avbruten och lagret räknas tillbaka.
 - Räknaren i menyn och raden på startsidan försvinner.
-- När betalningen är anmäld går beställningen inte längre att avbryta själv.
+- När betalningen är avstämd går beställningen inte längre att avbryta själv.
 
-### S06 · Hela betalflödet: anmäld, betald, lämnad i skolan
+### S06 · Hela betalflödet: obetald, betald, lämnad i skolan
 - **Enheter:** dator, mobil
 - **Körs:** automatiskt
 
 Steg
-1. En köpare beställer, swishar och trycker **Jag har betalat**.
-2. Admin hittar ordern under **Att stämma av** och trycker **Betald**.
+1. En köpare beställer och swishar.
+2. Admin hittar ordern under **Obetalda** och trycker **Betald**.
 3. Admin trycker **Lämnad** när påsen har lämnats till barnet i skolan.
 
 Förväntat
-- Efter anmälan säger ordersidan och startsidan att betalningen stäms av och att varorna skickas med barnet till skolan. Räknaren i menyn är inte längre orange. Inget om hämtning, ingen adress och ingen tidsbokning.
+- Ordersidan säger att Joel stämmer av Swish och att varorna sedan skickas med barnet till skolan. Startsidan säger att ordern väntar på betalning och att man inte behöver göra något mer om man har swishat. Räknaren i menyn är inte orange. Inget om hämtning, ingen adress och ingen tidsbokning.
 - När admin trycker Betald mejlas köparen att varorna packas i en påse märkt med ordernumret och skickas med barnet till skolan. Admin får besked om att mejlet gick iväg, ordern syns under **Att lämna** och raden visar att köparen är mejlad. I demoläget skickas inga riktiga mejl.
 - Efter Betald visar ordern **Betald, packas** och en leveransruta med ordernumret, barnets namn och numret 070-441 91 04.
 - När admin trycker Lämnad mejlas köparen igen, och raden visar **Ångra lämnad** och när mejlet gick. Ordern visar **Lämnad i skolan** och räknas inte längre som pågående.
@@ -206,27 +206,27 @@ Förväntat
 Förväntat
 - Bara den första beställningen går igenom. Den andra får beskedet att varan är slut, och inget säljs i övertid.
 
-### S13 · Reservationen går ut
+### S13 · Obetalda hålls tills admin släpper dem
 - **Enheter:** dator, mobil
 - **Körs:** automatiskt
 
 Steg
-1. En köpare beställer men anmäler inte betalningen.
-2. Det går en timme.
-3. Köparen trycker **Jag har betalat** ändå.
+1. En köpare beställer en vara med begränsat lager men betalar inte.
+2. Det går mer än en timme.
+3. Admin trycker **Släpp alla** i raden om obetalda äldre än en timme, och en gång till för att bekräfta.
 
 Förväntat
-- Under timmen är varorna reserverade. Efteråt är de tillbaka i lagret, och beställningen räknas inte som pågående.
-- Ordersidan säger att reservationen har gått ut.
-- Finns varorna kvar går det bra att anmäla betalningen ändå, och då reserveras de igen.
-- På adminsidan syns obetalda beställningar med utgången reservation under **Utgångna**.
+- Varan är reserverad även efter en timme, och beställningen räknas som pågående. Inget släpps av sig självt.
+- Adminsidan visar en rad med de obetalda som är äldre än en timme: ordernummer, köpare och belopp. Yngre beställningar är inte med.
+- Efter släppet får admin besked om hur många som släpptes, raden försvinner och ordrarna finns under **Avbrutna**. Varan är tillbaka i lagret.
+- Köparen ser **Avbruten** och numret att sms:a om hen redan har swishat. Admin kan fortfarande markera en släppt order som betald om varorna finns kvar.
 
 ### S14 · Riktiga mejl när admin markerar betald och lämnad
 - **Enheter:** dator
 - **Körs:** manuellt
 
 Steg
-1. Lägg en testorder på testadressen med din egen e-post och tryck **Jag har betalat**.
+1. Lägg en testorder på testadressen med din egen e-post.
 2. Markera den som **Betald** på adminsidan.
 3. Markera den som **Lämnad**.
 

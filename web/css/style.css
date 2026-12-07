@@ -268,3 +268,6 @@ p.kommentar { margin: 6px 12px; }
 .packlista td.pase { vertical-align: top; }
 .packlista tr.ny-pase td { border-top: 2px solid #8A867D; }
 .packlista tr:first-child td { border-top: 0; }
+
+/* Släpp obetalda */
+.slapp { display: flex; gap: 12px; align-items: center; justify-content: space-between; flex-wrap: wrap; padding: 8px 12px; margin: 0 0 12px; background: #FFF4D6; border: 1px solid #EBD9A8; border-radius: 6px; font-size: 14px; }

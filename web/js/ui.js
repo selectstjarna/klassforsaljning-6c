@@ -7,19 +7,13 @@ export const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;"
 const dtf = new Intl.DateTimeFormat("sv-SE", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 export const datum = t => t ? dtf.format(new Date(t)) : "";
 
-// En ny beställning håller varorna i så här många minuter. Har köparen inte anmält betalningen
-// till dess släpps de. Samma tid står i supabase/migrations (reserverar).
-export const RESERVATION_MIN = 60;
-export const reservationSlut = b => new Date(new Date(b.skapad).getTime() + RESERVATION_MIN * 60e3);
-export const utgangen = b => b.status === "ny" && reservationSlut(b) <= new Date();
-// Status att visa: en ny beställning vars reservation gått ut visas som "utgangen".
-export const visadStatus = b => (utgangen(b) ? "utgangen" : b.status);
+// En beställning håller varorna tills Joel markerar den betald eller släpper den (slapp_obetalda).
+// Statusen anmald (när köparen själv anmälde betalningen) används inte längre och visas som obetald.
+export const visadStatus = b => (b.status === "anmald" ? "ny" : b.status);
 
 // text: på adminsidan. kund: för köparen, om det ska stå något annat (vad som händer just nu).
 export const STATUS = {
   ny: { text: "Väntar på betalning", klass: "warn" },
-  utgangen: { text: "Reservationen har gått ut", klass: "off" },
-  anmald: { text: "Betalning anmäld", kund: "Betalningen stäms av", klass: "done" },
   betald: { text: "Betald", kund: "Betald, packas", klass: "good" },
   // hamtad: påsen är lämnad till barnet i skolan (namnet är kvar från när köparen hämtade själv).
   hamtad: { text: "Lämnad", kund: "Lämnad i skolan", klass: "good" },

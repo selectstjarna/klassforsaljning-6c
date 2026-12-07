@@ -60,6 +60,7 @@ async function supabaseApi() {
       bestallningar: () => data(sb.from("bestallning").select(RAD_SELECT + ", profil(namn, epost)").order("skapad")),
       profiler: () => data(sb.from("profil").select("*")),
       sattStatus: (id, status) => data(sb.rpc("satt_status", { p_id: id, p_status: status })),
+      slappObetalda: (minuter = 60) => data(sb.rpc("slapp_obetalda", { p_minuter: minuter })),
       // Mejlar köparen: typ "betald" (betalningen är mottagen) eller "lamnad" (påsen är lämnad i skolan).
       async meddela(id, typ) {
         const { data: svar, error } = await sb.functions.invoke("meddela", { body: { id, typ } });
@@ -87,7 +88,7 @@ async function supabaseApi() {
 // ---------------------------------------------------------------------------
 // Demoläge: samma regler som i databasen, men allt ligger i webbläsarens localStorage.
 // ---------------------------------------------------------------------------
-const NYCKEL = "klassforsaljning-6c-demo-v24";
+const NYCKEL = "klassforsaljning-6c-demo-v25";
 export const DEMOKOD = "123456";
 
 function demoStart() {
@@ -98,7 +99,7 @@ function demoStart() {
   const exempel = [
     ["demo-1", "Eva Exempelsson", "Alva", "ny", [["ljusa-karlbergs-slott", 2], ["morka-norra-tornen", 1]], 20 * h],
     ["demo-2", "Omar Påhittad", "Leo", "betald", [["coasters-runda-koppartalten", 3], ["coasters-tak-gustav-vasa-kyrka", 3]], 30 * h],
-    ["demo-2", "Omar Påhittad", "Leo", "anmald", [["etiketter", 1]], 2 * h],
+    ["demo-2", "Omar Påhittad", "Leo", "ny", [["etiketter", 1]], 2 * h],
     ["demo-3", "Lisa Låtsas", "Ines", "hamtad", [["kakformar-sven-harrys", 3]], 50 * h],
   ];
   for (const [id, namn, barn] of exempel) {
@@ -110,7 +111,7 @@ function demoStart() {
     const t = new Date(nu - sedan).toISOString();
     s.bestallningar.push({
       id: "o" + i, ordernummer: ["KQ7M", "HX4T", "RB9P", "WN3F"][i], user_id: id, barn, status, summa_ore: summa, rabatt_ore: rabatt,
-      skapad: t, anmald: status !== "ny" ? t : null, betald: ["betald", "hamtad"].includes(status) ? t : null,
+      skapad: t, anmald: null, betald: ["betald", "hamtad"].includes(status) ? t : null,
       hamtad: status === "hamtad" ? t : null, avbruten: null, mejl_betald: null, mejl_lamnad: null,
       bestallning_rad: rader.map(([variant_id, antal]) => ({ variant_id, antal })),
     });
@@ -148,9 +149,8 @@ function demoApi() {
   const spara = () => { try { localStorage.setItem(NYCKEL, JSON.stringify(s)); } catch (e) { /* inget */ } };
   const klon = x => JSON.parse(JSON.stringify(x));
   const vanta = () => new Promise(r => setTimeout(r, 120));
-  // Samma regel som reserverar() i databasen: en ny beställning håller varorna i 60 minuter.
-  const reserverar = b => ["anmald", "betald", "hamtad"].includes(b.status)
-    || (b.status === "ny" && Date.now() - new Date(b.skapad).getTime() < 60 * 60e3);
+  // Samma regel som reserverar() i databasen: allt utom avbrutna håller varorna, tills Joel släpper.
+  const reserverar = b => ["ny", "anmald", "betald", "hamtad"].includes(b.status);
   const kvar = () => Object.fromEntries(s.varianter.map(v => [v.id, v.antal_totalt - s.bestallningar
     .filter(reserverar).flatMap(b => b.bestallning_rad).filter(r => r.variant_id === v.id)
     .reduce((n, r) => n + r.antal, 0)]));
@@ -229,7 +229,7 @@ function demoApi() {
       const b = s.bestallningar.find(x => x.id === id && x.user_id === u.id);
       if (!b) throw new Error("Beställningen finns inte.");
       if (b.status === "avbruten") return klon(b);
-      if (b.status !== "ny") throw new Error("Du har redan anmält betalningen. Hör av dig till Joel om du vill ändra beställningen.");
+      if (!["ny", "anmald"].includes(b.status)) throw new Error("Betalningen är redan avstämd. Hör av dig till Joel om du vill ändra beställningen.");
       b.status = "avbruten"; b.avbruten = new Date().toISOString(); spara(); return klon(b);
     },
     async markeraBetald(id) {
@@ -262,6 +262,13 @@ function demoApi() {
         b.hamtad = status === "hamtad" ? b.hamtad || nu : null;
         b.avbruten = status === "avbruten" ? b.avbruten || nu : null;
         spara(); return klon(b);
+      },
+      async slappObetalda(minuter = 60) {
+        await vanta();
+        const grans = Date.now() - minuter * 60e3, nu = new Date().toISOString();
+        const slappta = s.bestallningar.filter(b => ["ny", "anmald"].includes(b.status) && new Date(b.skapad).getTime() < grans);
+        for (const b of slappta) { b.status = "avbruten"; b.avbruten = nu; }
+        spara(); return klon(slappta);
       },
       async meddela(id, typ) {
         await vanta();

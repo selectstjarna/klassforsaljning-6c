@@ -24,14 +24,13 @@ export function startKatalog() {
   const nivaer = [
     { prisgrupp: "hangen", antal: 1, pris_ore: 4500 },
     { prisgrupp: "hangen", antal: 3, pris_ore: 12000 },
-    { prisgrupp: "coasters", antal: 1, pris_ore: 4500 },
-    { prisgrupp: "coasters", antal: 4, pris_ore: 14000 },
-    { prisgrupp: "coasters", antal: 6, pris_ore: 18000 },
+    { prisgrupp: "coasters", antal: 1, pris_ore: 3500 },
+    { prisgrupp: "coasters", antal: 4, pris_ore: 12000 },
     { prisgrupp: "kakformar", antal: 1, pris_ore: 4500 },
     { prisgrupp: "kakformar", antal: 3, pris_ore: 12000 },
     { prisgrupp: "etiketter", antal: 1, pris_ore: 6500 },
     { prisgrupp: "stjarnor", antal: 1, pris_ore: 10000 },
-    { prisgrupp: "elefant", antal: 1, pris_ore: 10000 },
+    { prisgrupp: "elefant", antal: 1, pris_ore: 4000 },
     { prisgrupp: "band", antal: 1, pris_ore: 3500 },
   ];
   const artiklar = [
@@ -40,7 +39,7 @@ export function startKatalog() {
     { id: "coasters-runda", matris: true, efterbestallning: true, namn: "Runda glasunderlägg", beskrivning: "Runt glasunderlägg i björkplywood. Graverat med byggnaden, dess namn, arkitekt och årtal.", prisgrupp: "coasters", sortering: 30, synlig: true, bild: null },
     { id: "coasters-tak", matris: true, efterbestallning: true, namn: "Takformade glasunderlägg", beskrivning: "Glasunderlägg i björkplywood, utskuret efter byggnadens takprofil. Graverat med namn, arkitekt och årtal.", prisgrupp: "coasters", sortering: 35, synlig: true, bild: null },
     { id: "kakformar", matris: true, efterbestallning: true, namn: "Kakformar", beskrivning: "3D-printad pepparkaksform i två delar: stämpeln trycker in motivet och utstickaren skär ut kakan.", prisgrupp: "kakformar", sortering: 40, synlig: true, bild: null },
-    { id: "etiketter", namn: "Etiketter, 10-pack", beskrivning: "10 paketetiketter med blandade motiv, God Jul-text och snöre.", prisgrupp: "etiketter", sortering: 50, synlig: true, bild: null },
+    { id: "etiketter", namn: "Etiketter, 10-pack", beskrivning: "10 paketetiketter med God Jul-text och snöre, i blandade motiv. Bilden visar de 9 motiven.", prisgrupp: "etiketter", sortering: 50, synlig: true, bild: null },
     { id: "julstjarna", namn: "Julstjärna", beskrivning: "Flätad stjärna av jute, med snöre att hänga upp den i.", prisgrupp: "stjarnor", sortering: 60, synlig: true, bild: null },
     { id: "elefantstjarna", namn: "Stjärnhänge med elefant", beskrivning: "Röd stjärna i lera med vit elefant och rött band, i cellofanpåse.", prisgrupp: "elefant", sortering: 65, synlig: true, bild: null },
     { id: "band", namn: "Luciaband / hårband", beskrivning: "Rött sidenband att ha som luciaband eller i håret.", prisgrupp: "band", sortering: 70, synlig: true, bild: null },
