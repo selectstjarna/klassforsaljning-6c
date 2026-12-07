@@ -57,7 +57,7 @@ def logga_in(bas, nyckel, miljo):
             return s["access_token"]
         except SystemExit:
             print("Den sparade inloggningen har gått ut. Logga in igen.")
-    epost = input("Din e-post (admin): ").strip()
+    epost = input("E-posten du loggar in med på sidan som admin: ").strip()
     anrop(f"{bas}/auth/v1/otp", nyckel, "POST", {"email": epost, "create_user": False})
     kod = input("Koden från mejlet: ").strip()
     s = anrop(f"{bas}/auth/v1/verify", nyckel, "POST", {"type": "email", "email": epost, "token": kod})
