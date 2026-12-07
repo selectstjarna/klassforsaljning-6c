@@ -22,13 +22,14 @@ async function ladda() {
 // Ordrar
 // ---------------------------------------------------------------------------
 const st = b => visadStatus(b);  // "utgangen" för en ny beställning vars reservation gått ut
-const BETALD = ["betald", "skickad", "mottagen"];
+const BETALD = ["betald", "klar", "hamtad"];
 const FILTER = {
   aktiva: ["Alla aktiva", b => !["avbruten", "utgangen"].includes(st(b))],
   anmald: ["Att stämma av", b => st(b) === "anmald"],
   ny: ["Väntar på betalning", b => st(b) === "ny"],
-  betald: ["Betalda, ej skickade", b => st(b) === "betald"],
-  skickad: ["Skickade", b => ["skickad", "mottagen"].includes(st(b))],
+  betald: ["Betalda, ej packade", b => st(b) === "betald"],
+  klar: ["Klara att hämta", b => st(b) === "klar"],
+  hamtad: ["Hämtade", b => st(b) === "hamtad"],
   utgangen: ["Utgångna", b => st(b) === "utgangen"],
   avbruten: ["Avbrutna", b => st(b) === "avbruten"],
   alla: ["Alla", () => true],
@@ -47,9 +48,9 @@ function atgarder(b) {
     ny: knapp("betald", "Betald") + knapp("avbruten", "Avbryt", "danger"),
     utgangen: knapp("betald", "Betald") + knapp("avbruten", "Avbryt", "danger"),
     anmald: knapp("betald", "Betald", "primary") + knapp("ny", "Ångra anmälan") + knapp("avbruten", "Avbryt", "danger"),
-    betald: knapp("skickad", "Skickad") + knapp(b.anmald ? "anmald" : "ny", "Ångra betald") + (b.mejl_betald ? "" : mejl("betald")),
-    skickad: knapp("betald", "Ångra skickad") + (b.mejl_skickad ? "" : mejl("skickad")),
-    mottagen: knapp("skickad", "Ångra mottagen"),
+    betald: knapp("klar", "Klar att hämta", "primary") + knapp(b.anmald ? "anmald" : "ny", "Ångra betald") + (b.mejl_betald ? "" : mejl("betald")),
+    klar: knapp("hamtad", "Hämtad", "primary") + knapp("betald", "Ångra klar") + (b.mejl_klar ? "" : mejl("klar")),
+    hamtad: knapp("klar", "Ångra hämtad"),
     avbruten: knapp("ny", "Återställ"),
   }[st(b)];
 }
@@ -58,7 +59,7 @@ function atgarder(b) {
 function mejlInfo(b) {
   const delar = [];
   if (b.mejl_betald) delar.push(`betalning ${datum(b.mejl_betald)}`);
-  if (b.mejl_skickad) delar.push(`skickad ${datum(b.mejl_skickad)}`);
+  if (b.mejl_klar) delar.push(`klar att hämta ${datum(b.mejl_klar)}`);
   return delar.length ? `<br><span class="hint">Mejlat: ${esc(delar.join(", "))}</span>` : "";
 }
 
@@ -74,7 +75,7 @@ function vyOrdrar() {
   const summa = f => ordrar.filter(f).reduce((n, b) => n + b.summa_ore, 0);
   const antal = f => ordrar.filter(f).length;
   const stats = [
-    ["Att stämma av", FILTER.anmald[1]], ["Väntar på betalning", FILTER.ny[1]], ["Betalda, ej skickade", FILTER.betald[1]], ["Skickade", FILTER.skickad[1]],
+    ["Att stämma av", FILTER.anmald[1]], ["Väntar på betalning", FILTER.ny[1]], ["Betalda, ej packade", FILTER.betald[1]], ["Klara att hämta", FILTER.klar[1]],
   ].map(([t, f]) => `<div class="stat"><dt>${t}</dt><dd>${antal(f)} st · ${kr(summa(f))}</dd></div>`).join("")
     + `<div class="stat"><dt>Betalt totalt</dt><dd>${kr(summa(b => BETALD.includes(b.status)))}</dd></div>`;
   const q = sok.trim().toLowerCase();
@@ -94,7 +95,7 @@ function vyOrdrar() {
       <input type="search" id="sok" placeholder="Sök order, namn, barn, e-post" value="${esc(sok)}"></div>
     <div class="block scroll"><table class="grid"><thead><tr><th>Order</th><th>Lagd</th><th>Köpare</th><th>Barn</th><th>Varor</th><th class="num">Summa</th><th>Status</th><th></th></tr></thead>
     <tbody>${rader || `<tr><td colspan="8" class="hint">Inga beställningar här.</td></tr>`}</tbody></table></div>
-    <p class="hint">Jämför ordernumret i Swish-meddelandet med listan och tryck Betald, så får köparen ett mejl. Samma sak när du trycker Skickad. Obetalda beställningar släpper varorna efter en timme om köparen inte har anmält betalningen. Barn med ✓ är avstämda mot klasslistan under fliken Barn.</p>`;
+    <p class="hint">Jämför ordernumret i Swish-meddelandet med listan och tryck Betald, så får köparen ett mejl. När varorna är packade trycker du Klar att hämta, så får köparen ett mejl med adressen och ber att få sms:a dig en tid. Tryck Hämtad när de har varit hos er. Obetalda beställningar släpper varorna efter en timme om köparen inte har anmält betalningen. Barn med ✓ är avstämda mot klasslistan under fliken Barn.</p>`;
 }
 
 // ---------------------------------------------------------------------------
@@ -102,27 +103,28 @@ function vyOrdrar() {
 // ---------------------------------------------------------------------------
 function vyPacklista() {
   const aktuella = ordrar.filter(b => b.status === "betald" || (medObetalda && ["ny", "anmald"].includes(st(b))));
-  const perBarn = new Map();
+  // En påse per köpare: köparen hämtar allt på en gång.
+  const perKopare = new Map();
   for (const b of aktuella) {
-    const k = normNamn(b.barn);
-    if (!perBarn.has(k)) perBarn.set(k, { namn: b.barn, ordrar: [] });
-    perBarn.get(k).ordrar.push(b);
+    const k = b.user_id;
+    if (!perKopare.has(k)) perKopare.set(k, { namn: b.profil?.namn || b.profil?.epost || "Okänd köpare", ordrar: [] });
+    perKopare.get(k).ordrar.push(b);
   }
-  const block = [...perBarn.values()].sort((a, b) => a.namn.localeCompare(b.namn, "sv")).map(g => {
+  const block = [...perKopare.values()].sort((a, b) => a.namn.localeCompare(b.namn, "sv")).map(g => {
     const varor = {};
     g.ordrar.forEach(b => b.bestallning_rad.forEach(r => { varor[r.variant_id] = (varor[r.variant_id] || 0) + r.antal; }));
     const rader = Object.entries(varor).map(([id, n]) => ({ v: variant(id), n })).sort((x, y) =>
       artikel(x.v.artikel_id).sortering - artikel(y.v.artikel_id).sortering || x.v.sortering - y.v.sortering)
       .map(({ v, n }) => `<tr><td>${esc(artikel(v.artikel_id).namn)}</td><td>${esc(v.motiv)}</td><td class="num">${n}</td></tr>`).join("");
     const betalda = g.ordrar.filter(b => b.status === "betald");
-    return `<section class="block"><div class="block-head"><h2>${esc(g.namn)}${barnMark(g.namn)}</h2>
-        <span class="hint">${g.ordrar.map(b => `${esc(b.ordernummer)} (${esc(b.profil?.namn || "")}${b.status === "ny" ? ", obetald" : b.status === "anmald" ? ", ej avstämd" : ""})`).join(", ")}</span></div>
+    return `<section class="block"><div class="block-head"><h2>${esc(g.namn)}</h2>
+        <span class="hint">${g.ordrar.map(b => `${esc(b.ordernummer)} (köper av ${esc(b.barn)}${barnMark(b.barn)}${b.status === "ny" ? ", obetald" : b.status === "anmald" ? ", ej avstämd" : ""})`).join(", ")}</span></div>
       <table class="grid"><thead><tr><th>Vara</th><th>Motiv</th><th class="num">Antal</th></tr></thead><tbody>${rader}</tbody></table>
-      ${betalda.length ? `<div class="form noprint"><div><button class="btn small" type="button" data-a="skickat" data-ids="${esc(betalda.map(b => b.id).join(","))}">Markera ${betalda.length === 1 ? "ordern" : `de ${betalda.length} betalda ordrarna`} som skickade</button></div></div>` : ""}</section>`;
+      ${betalda.length ? `<div class="form noprint"><div><button class="btn small" type="button" data-a="klart" data-ids="${esc(betalda.map(b => b.id).join(","))}">Markera ${betalda.length === 1 ? "ordern" : `de ${betalda.length} betalda ordrarna`} som klara att hämta</button></div></div>` : ""}</section>`;
   }).join("");
   return `<div class="filter"><label class="radio"><input type="checkbox" id="medobetalda"${medObetalda ? " checked" : ""}> Ta med obetalda beställningar</label>
     <button class="btn small" type="button" data-a="skrivut">Skriv ut</button></div>
-    ${block || '<p class="hint">Inget att packa just nu. Betalda beställningar som inte är skickade hamnar här.</p>'}`;
+    ${block || '<p class="hint">Inget att packa just nu. Betalda beställningar som inte är packade hamnar här.</p>'}`;
 }
 
 // ---------------------------------------------------------------------------
@@ -266,8 +268,8 @@ view.addEventListener("click", async e => {
       if (el.dataset.s === "avbruten" && !bekraftat(el, "Säker?")) return;
       el.disabled = true;
       await api.admin.sattStatus(el.dataset.id, el.dataset.s);
-      // Framåt till betald eller skickad: mejla köparen (inte när man ångrar bakåt).
-      const framat = (el.dataset.s === "betald" && !BETALD.includes(b.status)) || (el.dataset.s === "skickad" && b.status === "betald");
+      // Framåt till betald eller klar att hämta: mejla köparen (inte när man ångrar bakåt).
+      const framat = (el.dataset.s === "betald" && !BETALD.includes(b.status)) || (el.dataset.s === "klar" && b.status === "betald");
       const mejlat = framat ? await meddela(b, el.dataset.s) : "";
       await ladda(); render();
       toast(`${b.ordernummer}: ${STATUS[el.dataset.s].text.toLowerCase()}. ${mejlat}`);
@@ -277,14 +279,14 @@ view.addEventListener("click", async e => {
       const mejlat = await meddela(b, el.dataset.typ);
       await ladda(); render();
       if (mejlat) toast(mejlat);
-    } else if (a === "skickat") {
+    } else if (a === "klart") {
       el.disabled = true;
       let n = 0;
       for (const id of el.dataset.ids.split(",")) {
-        await api.admin.sattStatus(id, "skickad");
-        if (await meddela(ordrar.find(x => x.id === id), "skickad")) n++;
+        await api.admin.sattStatus(id, "klar");
+        if (await meddela(ordrar.find(x => x.id === id), "klar")) n++;
       }
-      await ladda(); render(); toast(`Markerat som skickat. ${n} mejl skickade.`);
+      await ladda(); render(); toast(`Markerat som klart att hämta. ${n} mejl skickade.`);
     } else if (a === "nyttmotiv") {
       const inp = view.querySelector(`[data-nyttmotiv="${CSS.escape(el.dataset.artikel)}"]`);
       const motiv = inp.value.trim();

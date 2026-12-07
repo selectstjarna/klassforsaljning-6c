@@ -1,4 +1,4 @@
-// Mejlar köparen när Joel markerar en beställning som betald eller skickad.
+// Mejlar köparen när Joel markerar en beställning som betald eller klar att hämta.
 // Anropas från adminsidan: supabase.functions.invoke("meddela", { body: { id, typ } }).
 // Skickar från Gmail-kontot via SMTP (port 465). Hemligheten GMAIL_APP_PASSWORD läggs in i
 // Supabase (Edge Functions → Secrets) och syns aldrig i koden.
@@ -6,6 +6,8 @@
 // Samma kod körs i testdatabasen. Där får ämnesraden [TEST] framför sig, och mejlet går bara
 // till adresser i hemligheten TESTADRESSER (kommaseparerad, valfri). Alla andra mejl skickas i
 // stället till försäljningens egen Gmail, med den riktiga mottagaren överst i texten.
+//
+// Hämtadressen står i hemligheten HAMTADRESS, så den bara syns i mejlet till den som har betalat.
 import { createClient } from "npm:@supabase/supabase-js@2";
 import nodemailer from "npm:nodemailer@6.9.16";
 
@@ -27,6 +29,9 @@ function mottagare(epost: string, amne: string, text: string) {
   };
 }
 const SIGNATUR = "Hälsningar\nJoel och klass 6C";
+const SMS = "070-441 91 04";
+const HAMTTID = "mellan 18 och 21";
+const HAMTADRESS = (Deno.env.get("HAMTADRESS") ?? "").trim();
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -42,7 +47,7 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   try {
     const { id, typ } = await req.json();
-    if (!id || !["betald", "skickad"].includes(typ)) return svara(400, { fel: "Fel anrop." });
+    if (!id || !["betald", "klar"].includes(typ)) return svara(400, { fel: "Fel anrop." });
 
     const url = Deno.env.get("SUPABASE_URL")!;
     // Bara admin får skicka: fråga databasen som den som anropar.
@@ -67,13 +72,16 @@ Deno.serve(async (req) => {
 
     const amne = typ === "betald"
       ? `Betalningen är mottagen, order ${b.ordernummer}`
-      : `Dina julsaker är på väg, order ${b.ordernummer}`;
+      : `Dina julsaker är klara att hämta, order ${b.ordernummer}`;
+    const adress = HAMTADRESS
+      ? `Adress: ${HAMTADRESS}`
+      : "Adressen får du när vi har bestämt en tid.";
     const text = typ === "betald"
       ? `Hej${fornamn ? " " + fornamn : ""}!
 
 Tack! Vi har tagit emot din betalning på ${kr(b.summa_ore)} för order ${b.ordernummer}.
 
-Varorna packas och skickas med ${b.barn} till skolan. Du får ett mejl till när de är skickade.
+Nu packar vi varorna. Du får ett mejl till när de är klara att hämta hos oss i Vasastan.
 
 Din beställning:
 ${varor}
@@ -84,12 +92,15 @@ Se beställningen: ${lank}
 ${SIGNATUR}`
       : `Hej${fornamn ? " " + fornamn : ""}!
 
-Nu har vi skickat order ${b.ordernummer} med ${b.barn} till skolan.
+Nu är order ${b.ordernummer} packad och klar att hämta.
 
 ${varor}
 
-När du har fått varorna får du gärna trycka på "Jag har fått varorna" här:
-${lank}
+Föreslå en dag och en tid ${HAMTTID} när du vill hämta. Svara på det här mejlet eller sms:a Joel på ${SMS}.
+
+${adress}
+
+Se beställningen: ${lank}
 
 God jul!
 ${SIGNATUR}`;
@@ -101,7 +112,7 @@ ${SIGNATUR}`;
     const m = mottagare(profil.epost, amne, text);
     await smtp.sendMail({ from: `"${AVSANDARNAMN}" <${AVSANDARE}>`, to: m.till, subject: m.amne, text: m.text });
 
-    await db.from("bestallning").update({ [typ === "betald" ? "mejl_betald" : "mejl_skickad"]: new Date().toISOString() }).eq("id", id);
+    await db.from("bestallning").update({ [typ === "betald" ? "mejl_betald" : "mejl_klar"]: new Date().toISOString() }).eq("id", id);
     return svara(200, { till: m.till });
   } catch (e) {
     // Syns under Edge Functions → meddela → Logs i Supabase.

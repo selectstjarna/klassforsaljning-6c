@@ -26,4 +26,9 @@ export const CONFIG = {
   klass: "6C",
   // Adressen som inloggningskoder och besked om beställningen mejlas från.
   avsandare: "rodabergsskolan6c@gmail.com",
+  // Upphämtning. Exakt adress står bara i mejlet när varorna är klara (hemligheten HAMTADRESS i Supabase).
+  hamtstalle: "hos oss i Vasastan",
+  hamttid: "mellan 18 och 21",
+  smsNummer: "0704419104",
+  smsNamn: "Joel",
 };

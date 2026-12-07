@@ -105,22 +105,22 @@ Förväntat
 - Räknaren i menyn och raden på startsidan försvinner.
 - När betalningen är anmäld går beställningen inte längre att avbryta själv.
 
-### S06 · Hela betalflödet: anmäld, betald, skickad, mottagen
+### S06 · Hela betalflödet: anmäld, betald, klar att hämta, hämtad
 - **Enheter:** dator, mobil
 - **Körs:** automatiskt
 
 Steg
 1. En köpare beställer, swishar och trycker **Jag har betalat**.
 2. Admin hittar ordern under **Att stämma av** och trycker **Betald**.
-3. Admin trycker **Skickad**.
-4. Köparen trycker **Jag har fått varorna**.
+3. Admin packar och trycker **Klar att hämta**.
+4. Admin trycker **Hämtad** när köparen har varit där.
 
 Förväntat
 - Efter anmälan säger ordersidan och startsidan att betalningen stäms av. Räknaren i menyn är inte längre orange.
-- När admin trycker Betald och Skickad mejlas köparen. Admin får besked om att mejlet gick iväg, och raden visar att köparen är mejlad. I demoläget skickas inga riktiga mejl.
-- Efter Betald står det på startsidan att beställningen packas och skickas med barnet.
-- Efter Skickad står det "Skickad till skolan", och köparen kan markera att varorna har kommit.
-- Mottagen räknas inte längre som pågående.
+- När admin trycker Betald och Klar att hämta mejlas köparen. Admin får besked om att mejlet gick iväg, och raden visar att köparen är mejlad. I demoläget skickas inga riktiga mejl.
+- Efter Betald står det på startsidan att beställningen packas och att ett mejl kommer när den är klar att hämta.
+- Efter Klar att hämta ber startsidan och ordersidan köparen föreslå en tid mellan 18 och 21, med sms till 070-441 91 04 eller genom att svara på mejlet. Adressen står inte på sidan, bara i mejlet. Inget står om skolan.
+- Hämtad räknas inte längre som pågående.
 
 ### S07 · Admin: översikt, packlista, lager och barn
 - **Enheter:** dator
@@ -137,7 +137,7 @@ Steg
 Förväntat
 - Filtren och sökningen visar rätt rader.
 - Ångra går tillbaka till Väntar på betalning.
-- Packlistan är grupperad per barn.
+- Packlistan är grupperad per köpare och visar vilket barn varje order köps av. Den kan markera ordrarna klara att hämta.
 - Lagersaldot sparas. Felaktiga prisnivåer nekas med ett meddelande.
 - Det avstämda barnet får en bock i orderlistan.
 - Att avbryta kräver två klick.
@@ -219,16 +219,17 @@ Förväntat
 - Finns varorna kvar går det bra att anmäla betalningen ändå, och då reserveras de igen.
 - På adminsidan syns obetalda beställningar med utgången reservation under **Utgångna**.
 
-### S14 · Riktigt mejl när admin markerar betald och skickad
+### S14 · Riktigt mejl när admin markerar betald och klar att hämta
 - **Enheter:** dator
 - **Körs:** manuellt
 
 Steg
 1. Lägg en testorder på testadressen med din egen e-post och tryck **Jag har betalat**.
-2. Markera den som **Betald** och sedan **Skickad** på adminsidan.
+2. Markera den som **Betald** och sedan **Klar att hämta** på adminsidan.
 
 Förväntat
-- Två mejl kommer från rodabergsskolan6c@gmail.com med ordernummer, varor, barnets namn och en länk till ordern.
+- Två mejl kommer från rodabergsskolan6c@gmail.com med ordernummer, varor och en länk till ordern. På testadressen har ämnet [TEST] först.
+- Mejlet om att varorna är klara har hämtadressen (hemligheten HAMTADRESS), sms-numret och tiden mellan 18 och 21.
 - Adminsidan visar "Mejl skickat till …" och raden visar när köparen mejlades.
 
 ---

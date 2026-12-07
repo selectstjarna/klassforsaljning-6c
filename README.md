@@ -1,11 +1,11 @@
 # Julsaker från 6C
 
-En beställningssida för 6C:s julsaker med Vasastansmotiv. Föräldrar loggar in med en kod från e-posten, beställer, betalar med Swish och får varorna med sitt barn till skolan. Joel prickar av betalningarna och packar per barn på adminsidan.
+En beställningssida för 6C:s julsaker med Vasastansmotiv. Föräldrar, släkt och vänner loggar in med en kod från e-posten, beställer, betalar med Swish och hämtar varorna hos oss i Vasastan. Joel prickar av betalningarna och packar per köpare på adminsidan. Köparen anger vilket barn i klassen hen köper av, så att det går att räkna vem som sålt.
 
 - `web/index.html` – sidan för föräldrarna
 - `web/admin.html` – adminsidan: ordrar, packlista, lager och priser, avstämning av barnnamn
 - `supabase/migrations/` – databasen: tabeller, regler, priser och startdata, en fil per ändring i den ordning de körs
-- `supabase/functions/meddela/` – edge-funktionen som mejlar köparen när en beställning är betald eller skickad
+- `supabase/functions/meddela/` – edge-funktionen som mejlar köparen när en beställning är betald och när den är klar att hämta
 - `CLAUDE.md` – miljöer, arbetssätt och regler för den som utvecklar sidan
 - `tests/schema.test.mjs` – testar databasen lokalt (`npm install && npm test`)
 - `tests/SCENARIER.md` – testscenarier i klartext; `tests/webb/` kör dem i en webbläsare på dator- och mobilstorlek (`npm run scenarier`, kräver Python och Playwright)
@@ -48,7 +48,7 @@ Skapa ett eget Gmail-konto för försäljningen, slå på tvåstegsverifiering o
    - Text: `<p>Din kod är <b>{{ .Token }}</b></p><p>Skriv in den på beställningssidan. Den gäller i en timme.</p>`
 6. **Project Settings → API**: kopiera *Project URL* och *publishable key* in i `web/js/config.js` under rätt adress.
 7. **Authentication → Rate Limits**: höj gränsen för mejl från 30 i timmen.
-8. **Edge Functions → Secrets**: lägg in `GMAIL_APP_PASSWORD` (applösenordet) och, i testprojektet, `TESTADRESSER`. Publicera funktionen `meddela`.
+8. **Edge Functions → Secrets**: lägg in `GMAIL_APP_PASSWORD` (applösenordet), `HAMTADRESS` (adressen där varorna hämtas, syns bara i mejlet) och, i testprojektet, `TESTADRESSER`. Publicera funktionen `meddela`.
 
 ### 3. Webbsidan
 
@@ -71,7 +71,8 @@ Adminsidan ligger på `/admin.html`.
 - **Lager:** varje variant (artikel + motiv) har ett *totalt* antal. *Kvar* räknas fram som totalt minus det som är reserverat. En ny beställning håller varorna i 60 minuter. När köparen trycker *Jag har betalat* hålls de tills vidare. En avbruten eller utgången beställning lämnar tillbaka varorna.
 - **Priser:** varje artikel hör till en prisgrupp med prisnivåer. Ett köp får den billigaste kombinationen för antalet i gruppen. Ljusa och mörka hängen delar grupp, så de går att blanda i "3 för 120 kr". Kakformar har en egen grupp med samma priser. Runda och takformade glasunderlägg delar gruppen "6 för 180 kr" och går därför bara att köpa sex åt gången. Priset räknas i databasen när beställningen läggs, inte i webbläsaren.
 - **Swish:** beställningssidan visar en QR-kod och en Öppna Swish-knapp med Swish egen länk (`app.swish.nu`). Belopp och meddelandet `Julsaker 6C order XXXX` är ifyllda och låsta. Ordernumret är fyra tecken utan sådana som går att blanda ihop (inga O/0 eller I/1).
-- **Barnen:** föräldrarna skriver barnets namn själva. Klasslistan finns aldrig på sidan. På adminsidans flik *Barn* stämmer Joel av namnen och kan markera dem som *Finns i klassen* eller *Oklart, maila*.
+- **Upphämtning:** när Joel har stämt av betalningen och packat trycker han *Klar att hämta*. Köparen får ett mejl med adressen och föreslår en tid mellan 18 och 21 på sms eller genom att svara på mejlet. Joel trycker *Hämtad* när köparen har varit där.
+- **Barnen:** köparna skriver barnets namn själva. Klasslistan finns aldrig på sidan. På adminsidans flik *Barn* stämmer Joel av namnen och kan markera dem som *Finns i klassen* eller *Oklart, maila*.
 - **Behörighet:** sortiment och lager kan läsas av alla. En förälder ser bara sina egna beställningar och sin egen profil. Allt annat kräver att kontot finns i tabellen `admin`. Det styrs av radregler i databasen, inte bara av sidan.
 
 ## Bilder

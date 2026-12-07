@@ -6,6 +6,9 @@ import { skapaApi, DEMO, DEMOKOD } from "./api.js";
 import { prisaKorg, pristext, kostnader, styckpris } from "./pricing.js";
 import { esc, kr, datum, statusPill, bild, kortPlatshallare, varuText, toast, bekraftat, utgangen, reservationSlut, RESERVATION_MIN, versionText } from "./ui.js";
 import { swishLank, swishQrSvg, swishMeddelande, snyggtNummer } from "./swish.js";
+
+// Upphämtning: var man hämtar. Exakt adress står bara i mejlet när varorna är klara.
+const HAMTA = `${CONFIG.hamtstalle || "hos oss"}`;
 import { CONFIG } from "./config.js";
 
 const view = document.getElementById("view");
@@ -135,7 +138,7 @@ function gruppPris(r, kompakt) {
 // Startsidan: hälsning, kort introduktion och sortimentet
 // ---------------------------------------------------------------------------
 // Pågående: obetalda som fortfarande är reserverade, och allt som är på väg.
-const pagaende = () => mina.filter(b => (b.status === "ny" && !utgangen(b)) || ["anmald", "betald", "skickad"].includes(b.status));
+const pagaende = () => mina.filter(b => (b.status === "ny" && !utgangen(b)) || ["anmald", "betald", "klar"].includes(b.status));
 const klock = d => d.toLocaleTimeString("sv-SE", { hour: "2-digit", minute: "2-digit" });
 // Barnet i profilen: det man oftast köper av. Föreslås i kassan.
 const profilBarn = () => (profil?.barn || [])[0] || "";
@@ -149,7 +152,7 @@ function statusRad() {
   const obet = mina.filter(b => b.status === "ny" && !utgangen(b));
   const anmalda = mina.filter(b => b.status === "anmald");
   const betalda = mina.filter(b => b.status === "betald");
-  const skickade = mina.filter(b => b.status === "skickad");
+  const klara = mina.filter(b => b.status === "klar");
   const rader = [];
   let knapp = "";
   if (obet.length === 1) {
@@ -161,10 +164,10 @@ function statusRad() {
     knapp = `<a class="knapp primar" href="#/mina">Visa och betala</a>`;
   }
   if (anmalda.length) rader.push(`${anmalda.length === 1 ? `Din betalning för <b>${esc(anmalda[0].ordernummer)}</b> är anmäld` : `${anmalda.length} betalningar är anmälda`}. Du får ett mejl när den är avstämd.`);
-  if (betalda.length) rader.push(`${betalda.length === 1 ? "En betald beställning packas" : betalda.length + " betalda beställningar packas"} och skickas med ${esc(lista([...new Set(betalda.map(b => b.barn))]))} till skolan.`);
-  if (skickade.length) {
-    rader.push(`${skickade.length === 1 ? `Order <b>${esc(skickade[0].ordernummer)}</b> är skickad` : `${skickade.length} beställningar är skickade`} till skolan med ${esc(lista([...new Set(skickade.map(b => b.barn))]))}.`);
-    if (!knapp && skickade.length === 1) knapp = `<a class="knapp" href="#/order/${esc(skickade[0].ordernummer)}">Har du fått varorna?</a>`;
+  if (betalda.length) rader.push(`${betalda.length === 1 ? "En betald beställning packas" : betalda.length + " betalda beställningar packas"}. Du får ett mejl när den är klar att hämta.`);
+  if (klara.length) {
+    rader.push(`${klara.length === 1 ? `Order <b>${esc(klara[0].ordernummer)}</b> är klar` : `${klara.length} beställningar är klara`} att hämta ${esc(HAMTA)}. Föreslå en tid ${esc(CONFIG.hamttid || "")} på sms eller mejl.`);
+    if (!knapp) knapp = `<a class="knapp primar" href="#/order/${esc(klara[0].ordernummer)}">Boka tid för hämtning</a>`;
   }
   if (!rader.length) {
     return `<div class="statusrad"><p><b>Hej${namn}!</b> Du är inloggad.${mina.length ? ` <a href="#/mina">Mina beställningar</a>` : ""}</p></div>`;
@@ -188,7 +191,7 @@ function intro() {
     <ol class="sa-funkar">
       <li><span><b>Välj</b> <span>varor och motiv</span></span></li>
       <li><span><b>Beställ</b> <span>och betala med Swish</span></span></li>
-      <li><span><b>Få varorna</b> <span>via barnet i skolan</span></span></li>
+      <li><span><b>Hämta</b> <span>${esc(HAMTA)}</span></span></li>
     </ol></section>`;
 }
 
@@ -443,7 +446,7 @@ function profilHtml(rubrik, knapptext = "Spara") {
       <input id="namn" type="text" autocomplete="name" required placeholder="Förnamn Efternamn" value="${esc(profil?.namn || "")}"></label>
     <label class="falt"><span>Vilket barn i ${esc(CONFIG.klass)} köper du av?</span>
       <input id="profil-barn" type="text" autocomplete="off" autocapitalize="words" required placeholder="Barnets förnamn" value="${esc(profilBarn())}"></label>
-    <small class="hint">Föräldrar, släkt och vänner är välkomna att handla. Förnamnet räcker. Varorna skickas med barnet till skolan, och du kan byta barn i kassan.</small>
+    <small class="hint">Föräldrar, släkt och vänner är välkomna att handla. Förnamnet räcker, och du kan byta barn i kassan. Varorna hämtar du ${esc(HAMTA)}.</small>
     <button class="knapp primar bred" type="submit">${esc(knapptext)}</button></form>`;
 }
 
@@ -514,7 +517,7 @@ function vyKassa() {
       <h2>Vilket barn i ${esc(CONFIG.klass)} köper du av?</h2>
       <label class="falt"><span>Barnets förnamn</span>
         <input type="text" id="barn-namn" autocomplete="off" autocapitalize="words" placeholder="Förnamn" value="${esc(valtBarn)}" required></label>
-      <p class="hint">Förnamnet räcker. Varorna skickas med barnet till skolan när betalningen har kommit in.</p>
+      <p class="hint">Förnamnet räcker. När betalningen har kommit in packar vi varorna, och du hämtar dem ${esc(HAMTA)}.</p>
       ${bestallFel ? `<p class="err fel">${esc(bestallFel)}</p>` : ""}
       ${!p.ok ? `<p class="err fel">Rätta varukorgen först.</p>` : ""}
       <button class="knapp primar stor bred" type="submit"${!p.ok || forMycket || upptagen ? " disabled" : ""}>Lägg beställning${p.ok ? ` · ${kr(p.summa)}` : ""}</button>
@@ -552,12 +555,12 @@ async function vyOrder(nr) {
     ny: (ute
       ? `Reservationen gick ut ${slut}. Har du redan swishat, tryck ändå på <b>Jag har betalat</b>. Finns varorna kvar går det bra.`
       : `Varorna är reserverade till <b>${slut}</b>. Swisha och tryck sedan på <b>Jag har betalat</b>.`)
-      + ` När betalningen är avstämd skickas varorna med <b>${esc(b.barn)}</b> till skolan.`,
-    anmald: `Du anmälde betalningen ${datum(b.anmald)}. Joel stämmer av Swish och mejlar dig när den är mottagen. Varorna skickas sedan med <b>${esc(b.barn)}</b> till skolan.`
+      + ` När betalningen är avstämd packar vi varorna, och du hämtar dem ${esc(HAMTA)}.`,
+    anmald: `Du anmälde betalningen ${datum(b.anmald)}. Joel stämmer av Swish och mejlar dig när den är mottagen. Sedan packar vi varorna och mejlar när de är klara att hämta.`
       + (CONFIG.avsandare ? ` Mejlet kommer från ${esc(CONFIG.avsandare)}. Titta i skräpposten om det dröjer.` : ""),
-    betald: `Betalningen är mottagen. Varorna packas och skickas med <b>${esc(b.barn)}</b> till skolan.`,
-    skickad: `Skickad med <b>${esc(b.barn)}</b> till skolan ${datum(b.skickad)}.`,
-    mottagen: `Varorna är mottagna. Tack för att du handlade!`,
+    betald: `Betalningen är mottagen. Vi packar varorna och mejlar dig när de är klara att hämta ${esc(HAMTA)}.`,
+    klar: `Varorna är packade och klara att hämta ${esc(HAMTA)}. Adressen står i mejlet vi skickade ${datum(b.klar)}.`,
+    hamtad: `Varorna hämtades ${datum(b.hamtad)}. Tack för att du handlade!`,
     avbruten: `Beställningen är avbruten.`,
   }[b.status];
   const tack = nyssLagd === b.ordernummer && b.status === "ny";
@@ -578,13 +581,14 @@ async function vyOrder(nr) {
         <p class="hint"><span class="bara-dator">Skanna med Swish-appen i mobilen.</span><span class="bara-mobil">Betalar du från en annan telefon? Skanna koden.</span></p></div>
       ${!CONFIG.swishNummer ? `<p class="fel">Swish-numret är inte inställt än. Koden är bara ett exempel.</p>` : ""}
     </section>`;
-  } else if (b.status === "skickad") {
-    betala = `<section class="box mottaget"><p>Har du fått varorna? Tryck gärna här, så vet vi att allt kom fram.</p>
-      <button class="knapp primar bred" type="button" data-a="mottagen" data-id="${esc(b.id)}">Jag har fått varorna</button></section>`;
+  } else if (b.status === "klar") {
+    betala = `<section class="box hamta"><h3>Boka tid för hämtning</h3>
+      <p>Föreslå en dag och en tid ${esc(CONFIG.hamttid || "")}. Sms:a ${esc(CONFIG.smsNamn || "oss")} på <b>${esc(snyggtNummer(CONFIG.smsNummer))}</b> eller svara på mejlet. Skriv ordernumret <b>${esc(b.ordernummer)}</b>.</p>
+      <p class="hint">Adressen står i mejlet om att varorna är klara. Titta i skräpposten om du inte hittar det.</p></section>`;
   }
   view.innerHTML = `${b.status === "ny" ? `<div class="kassa-topp">${tack ? '<p class="tack">' + IKON.bock + " Tack! Beställningen är lagd.</p>" : ""}${kassaSteg(2)}</div>` : ""}
     <div class="order">
-      <div class="order-huvud"><h2 class="ordernr">Order ${esc(b.ordernummer)}</h2>${statusPill(b)}<span class="hint">Lagd ${datum(b.skapad)}</span></div>
+      <div class="order-huvud"><h2 class="ordernr">Order ${esc(b.ordernummer)}</h2>${statusPill(b)}<span class="hint">Lagd ${datum(b.skapad)} · köper av ${esc(b.barn)}</span></div>
       <p class="order-status">${status}</p>
       <div class="order-grid">
         ${betala}
@@ -611,7 +615,7 @@ async function vyMina() {
       <td class="o-varor">${esc(varuText(katalog, b.bestallning_rad))}</td>
       <td class="num o-sum">${kr(b.summa_ore)}</td><td class="o-st">${statusPill(b)}</td>
       <td class="o-knapp">${b.status === "ny" ? `<a class="knapp${utgangen(b) ? "" : " primar"} liten" href="#/order/${esc(b.ordernummer)}">Betala</a>`
-        : b.status === "skickad" ? `<a class="knapp liten" href="#/order/${esc(b.ordernummer)}">Fått varorna?</a>` : ""}</td></tr>`).join("")}
+        : b.status === "klar" ? `<a class="knapp primar liten" href="#/order/${esc(b.ordernummer)}">Boka hämtning</a>` : ""}</td></tr>`).join("")}
     </tbody></table>`;
 }
 
@@ -713,12 +717,12 @@ document.addEventListener("click", async e => {
     try { await api.avbryt(id); await Promise.all([uppdateraKatalog(), laddaMina()]); toast("Beställningen är avbruten."); render(); }
     catch (err) { toast(err.message, true); }
   }
-  else if (a === "anmal" || a === "mottagen") {
+  else if (a === "anmal") {
     el.disabled = true;
     try {
-      await (a === "anmal" ? api.markeraBetald(id) : api.markeraMottagen(id));
+      await api.markeraBetald(id);
       await Promise.all([uppdateraKatalog(), laddaMina()]);
-      toast(a === "anmal" ? "Tack! Joel stämmer av betalningen." : "Tack! Skönt att allt kom fram.");
+      toast("Tack! Joel stämmer av betalningen.");
       render();
     } catch (err) { el.disabled = false; toast(err.message, true); }
   }

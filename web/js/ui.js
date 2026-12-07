@@ -20,8 +20,8 @@ export const STATUS = {
   utgangen: { text: "Reservationen har gått ut", klass: "off" },
   anmald: { text: "Betalning anmäld", klass: "done" },
   betald: { text: "Betald", klass: "good" },
-  skickad: { text: "Skickad till skolan", klass: "good" },
-  mottagen: { text: "Mottagen", klass: "good" },
+  klar: { text: "Klar att hämta", klass: "warn" },
+  hamtad: { text: "Hämtad", klass: "good" },
   avbruten: { text: "Avbruten", klass: "off" },
 };
 // Tar en status eller en beställning.
