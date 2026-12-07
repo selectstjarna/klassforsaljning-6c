@@ -360,7 +360,7 @@ body.korgrad #toast { bottom: 120px; }
   .mk-sum { flex: 1; display: grid; text-decoration: none; color: var(--text); line-height: 1.2; }
   .mk-sum span { font-size: 13px; color: var(--mut); }
   .mk-sum b { font-size: 19px; font-variant-numeric: tabular-nums; }
-  .mk-bar .knapp { min-height: 46px; padding: 0 22px; }
+  .mk-bar .knapp { min-height: 46px; padding: 0 18px; }
   body.korgrad .sida { padding-bottom: 150px; }
   .kassa { grid-template-columns: minmax(0, 1fr) 340px; gap: 20px; }
   .rutnat { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -494,3 +494,4 @@ body.korgrad #toast { bottom: 120px; }
 .hamt-val select { width: 100%; }
 .falt textarea { width: 100%; padding: 8px 12px; border: 1px solid #CFCAC0; border-radius: var(--r); background: #fff; font: inherit; font-size: 16px; resize: vertical; }
 .kommentar { margin: 10px 0 0; white-space: pre-wrap; }
+.mk-fler { margin-top: 8px; }

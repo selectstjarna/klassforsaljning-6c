@@ -369,11 +369,13 @@ function ritaKorg(route) {
       ${p.rabatt ? `<div class="mk-rad"><span>Mängdrabatt</span><span class="rabatt">−${kr(p.rabatt)}</span></div>` : ""}
       <div class="mk-rad mk-tot"><span>Totalt</span><b>${p.ok ? kr(p.summa) : "–"}</b></div>
       <a class="knapp primar bred" href="#/kassa" data-a="till-kassan">Till kassan</a>
+      ${route === "vara" ? '<a class="knapp bred mk-fler" href="#/">Fler varor</a>' : ""}
       <p class="hint mk-not">Du betalar med Swish när du har beställt.</p>
     </div>
     <div class="mk-mobil">
       ${tipsMobil ? `<div class="mk-tips">${tipsMobil}</div>` : ""}
-      <div class="mk-bar"><a class="mk-sum" href="#/kassa"><span>${n} ${n === 1 ? "vara" : "varor"}${p.rabatt ? ` · rabatt ${kr(p.rabatt)}` : ""}</span><b>${p.ok ? kr(p.summa) : "–"}</b></a>
+      <div class="mk-bar"><a class="mk-sum" href="#/kassa"><span>${n} ${n === 1 ? "vara" : "varor"} i korgen${p.rabatt ? ` · rabatt ${kr(p.rabatt)}` : ""}</span><b>${p.ok ? kr(p.summa) : "–"}</b></a>
+        ${route === "vara" ? '<a class="knapp" href="#/">Fler varor</a>' : ""}
         <a class="knapp primar" href="#/kassa" data-a="till-kassan">Till kassan</a></div>
     </div></div>`;
 }
@@ -401,9 +403,12 @@ function andraAntal(id, n) {
   n = Number.isFinite(n) ? Math.floor(n) : 0;
   if (n > max) toast(max ? `Det finns bara ${max} kvar.` : "Den är slut.", true);
   n = Math.max(0, Math.min(n, max));
+  const forut = korg[id] || 0;
   if (n) korg[id] = n; else delete korg[id];
   sparaKorg();
   render();
+  // Tydligt besked att varan ligger i korgen och att man kan fortsätta handla.
+  if (!forut && n) toast("Lagt i varukorgen.");
 }
 
 function stadaKorg() {
@@ -558,7 +563,7 @@ function vyKassa() {
   view.innerHTML = `<div class="kassa-topp"><h1 class="sidrubrik">Kassa</h1>${kassaSteg(aktivt)}</div>
     <div class="kassa">
       <section class="kassa-korg"><h2>Varukorg <span class="hint">${antalIKorg()} st</span></h2>${t.html}
-        <p><a href="#/">‹ Fortsätt handla</a></p></section>
+        <p><a class="knapp bred" href="#/">‹ Fortsätt handla</a></p></section>
       <aside class="kassa-sida">
         <div class="box summering"><h2>Att betala</h2>
           <div class="mk-rad"><span>Varor</span><span>${p.ok ? kr(p.summa + p.rabatt) : "–"}</span></div>
