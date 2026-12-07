@@ -400,6 +400,13 @@ function ritaMeny(aktiv) {
 // ---------------------------------------------------------------------------
 // Inloggning och profil
 // ---------------------------------------------------------------------------
+// Mejlen kommer från ett nytt Gmail-konto och kan hamna i skräpposten: säg det och hur man gör.
+function skrappostInfo() {
+  const fran = CONFIG.avsandare ? ` från <b>${esc(CONFIG.avsandare)}</b>` : "";
+  return `<div class="skrappost"><p><b>Hittar du inte mejlet?</b> Det kommer${fran} och hamnar ibland i skräpposten. Titta där om det inte har kommit inom en minut.</p>
+    <p>Markera det som <i>Inte skräppost</i>${CONFIG.avsandare ? " eller lägg till adressen som kontakt" : ""}. Då kommer också beskeden om din beställning fram.</p></div>`;
+}
+
 function loginHtml(rubrik, text) {
   const steg = `<ol class="ministeg" aria-label="Steg"><li${!login.skickad ? ' aria-current="step"' : ' class="klar"'}>E-post</li><li${login.skickad ? ' aria-current="step"' : ""}>Kod</li><li>Klart</li></ol>`;
   if (!login.skickad) {
@@ -413,12 +420,13 @@ function loginHtml(rubrik, text) {
   }
   return `<form class="form" data-form="kod">
     ${rubrik ? `<h2>${esc(rubrik)}</h2>` : ""}${steg}
-    <p>Vi har skickat en kod till <b>${esc(login.epost)}</b>. Hittar du den inte? Titta i skräpposten.</p>
+    <p>Vi har skickat en kod till <b>${esc(login.epost)}</b>.</p>
     ${DEMO ? `<p class="demo-not">Demoläge: koden är <b>${DEMOKOD}</b>.</p>` : ""}
     <label class="falt"><span>Kod från mejlet</span>
       <input id="kod" class="kod" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="10" required placeholder="••••••"></label>
     ${login.fel ? `<p class="err fel">${esc(login.fel)}</p>` : ""}
     <button class="knapp primar bred" type="submit"${login.upptagen ? " disabled" : ""}>Logga in</button>
+    ${skrappostInfo()}
     <p class="lankar"><button class="lank" type="button" data-a="nykod">Skicka ny kod</button><button class="lank" type="button" data-a="bytepost">Byt e-post</button></p></form>`;
 }
 
@@ -537,7 +545,8 @@ async function vyOrder(nr) {
       ? `Reservationen gick ut ${slut}. Har du redan swishat, tryck ändå på <b>Jag har betalat</b>. Finns varorna kvar går det bra.`
       : `Varorna är reserverade till <b>${slut}</b>. Swisha och tryck sedan på <b>Jag har betalat</b>.`)
       + ` När betalningen är avstämd skickas varorna med <b>${esc(b.barn)}</b> till skolan.`,
-    anmald: `Du anmälde betalningen ${datum(b.anmald)}. Joel stämmer av Swish och mejlar dig när den är mottagen. Varorna skickas sedan med <b>${esc(b.barn)}</b> till skolan.`,
+    anmald: `Du anmälde betalningen ${datum(b.anmald)}. Joel stämmer av Swish och mejlar dig när den är mottagen. Varorna skickas sedan med <b>${esc(b.barn)}</b> till skolan.`
+      + (CONFIG.avsandare ? ` Mejlet kommer från ${esc(CONFIG.avsandare)}. Titta i skräpposten om det dröjer.` : ""),
     betald: `Betalningen är mottagen. Varorna packas och skickas med <b>${esc(b.barn)}</b> till skolan.`,
     skickad: `Skickad med <b>${esc(b.barn)}</b> till skolan ${datum(b.skickad)}.`,
     mottagen: `Varorna är mottagna. Tack för att du handlade!`,

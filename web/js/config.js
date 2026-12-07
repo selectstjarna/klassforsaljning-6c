@@ -12,4 +12,6 @@ export const CONFIG = {
   swishNamn: "Joel Wikström",
 
   klass: "6C",
+  // Adressen som inloggningskoder och besked om beställningen mejlas från.
+  avsandare: "rodabergsskolan6c@gmail.com",
 };

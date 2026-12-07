@@ -24,7 +24,7 @@ ENHETER = {
     "mobil": dict(viewport={"width": 390, "height": 844}, device_scale_factor=2, is_mobile=True, has_touch=True),
 }
 DEMO_CONFIG = ('export const CONFIG = { supabaseUrl: "", supabaseAnonKey: "", '
-               'swishNummer: "0704419104", swishNamn: "Joel Wikström", klass: "6C" };')
+               'swishNummer: "0704419104", swishNamn: "Joel Wikström", klass: "6C", avsandare: "rodabergsskolan6c@gmail.com" };')
 
 # Artiklar med motiv i matrisen. Variant-id börjar med artikelns id.
 MATRISARTIKLAR = ["coasters-runda", "coasters-tak", "kakformar", "ljusa", "morka"]
