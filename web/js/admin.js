@@ -1,6 +1,6 @@
 // Adminsidan: ordrar, packlista per barn, lager och priser, avstämning av barnnamn.
 import { skapaApi, DEMO, DEMOKOD } from "./api.js";
-import { esc, kr, datum, statusPill, varuText, toast, normNamn, STATUS, bekraftat, visadStatus, utgangen, versionText } from "./ui.js";
+import { esc, kr, datum, statusPill, hamtText, varuText, toast, normNamn, STATUS, bekraftat, visadStatus, utgangen, versionText } from "./ui.js";
 import { CONFIG } from "./config.js";
 import { pristext } from "./pricing.js";
 
@@ -81,6 +81,8 @@ function vyOrdrar() {
   const q = sok.trim().toLowerCase();
   let lista = ordrar.filter(FILTER[filter][1]).filter(b => !q || [b.ordernummer, b.barn, b.profil?.namn, b.profil?.epost].some(x => String(x || "").toLowerCase().includes(q)));
   lista = ["ny", "anmald", "aktiva"].includes(filter) ? lista : lista.slice().reverse();
+  // Klara att hämta: bokade tider först, i tidsordning.
+  if (filter === "klar") lista = lista.slice().sort((a, b) => (a.hamttid || "9").localeCompare(b.hamttid || "9"));
   const rader = lista.map(b => `<tr>
       <td><b>${esc(b.ordernummer)}</b></td>
       <td class="nowrap">${datum(b.skapad)}</td>
@@ -88,14 +90,14 @@ function vyOrdrar() {
       <td>${esc(b.barn)}${barnMark(b.barn)}</td>
       <td class="varor">${esc(varuText(katalog, b.bestallning_rad))}</td>
       <td class="num">${kr(b.summa_ore)}</td>
-      <td>${statusPill(b)}${mejlInfo(b)}</td>
+      <td>${statusPill(b)}${b.status === "klar" ? `<br><b class="hamttid">${b.hamttid ? "Hämtar " + esc(hamtText(b.hamttid)) : '<span class="hint">Ingen tid bokad</span>'}</b>` : ""}${mejlInfo(b)}</td>
       <td><div class="btns">${atgarder(b)}</div></td></tr>`).join("");
   return `<dl class="stats">${stats}</dl>
     <div class="filter">${Object.entries(FILTER).map(([k, [t]]) => `<button class="btn small" type="button" data-a="filter" data-f="${k}" aria-pressed="${filter === k}">${t}</button>`).join("")}
       <input type="search" id="sok" placeholder="Sök order, namn, barn, e-post" value="${esc(sok)}"></div>
     <div class="block scroll"><table class="grid"><thead><tr><th>Order</th><th>Lagd</th><th>Köpare</th><th>Barn</th><th>Varor</th><th class="num">Summa</th><th>Status</th><th></th></tr></thead>
     <tbody>${rader || `<tr><td colspan="8" class="hint">Inga beställningar här.</td></tr>`}</tbody></table></div>
-    <p class="hint">Jämför ordernumret i Swish-meddelandet med listan och tryck Betald, så får köparen ett mejl. När varorna är packade trycker du Klar att hämta, så får köparen ett mejl med adressen och ber att få sms:a dig en tid. Tryck Hämtad när de har varit hos er. Obetalda beställningar släpper varorna efter en timme om köparen inte har anmält betalningen. Barn med ✓ är avstämda mot klasslistan under fliken Barn.</p>`;
+    <p class="hint">Jämför ordernumret i Swish-meddelandet med listan och tryck Betald, så får köparen ett mejl. När varorna är packade trycker du Klar att hämta, så får köparen ett mejl med adressen och bokar en tid på sidan (eller sms:ar dig). Tryck Hämtad när de har varit hos er. Obetalda beställningar släpper varorna efter en timme om köparen inte har anmält betalningen. Barn med ✓ är avstämda mot klasslistan under fliken Barn.</p>`;
 }
 
 // ---------------------------------------------------------------------------

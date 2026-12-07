@@ -2,8 +2,8 @@
 
 Beställningssida där släkt, vänner och föräldrar köper 6C:s julsaker (Vasastansmotiv) som blev
 kvar efter julmarknaden. Köparen skriver vilket barn den köper av (för att räkna vem som sålt),
-betalar med Swish och hämtar varorna hos Joel i Vasastan efter att ha föreslagit en tid mellan
-18 och 21 på sms eller mejl. Joel stämmer av betalningar och packar på adminsidan.
+betalar med Swish och hämtar varorna hos Joel i Vasastan. Tiden bokar köparen i appen (18–19,
+19–20 eller 20–21); passar ingen tid sms:ar hen Joel eller svarar på mejlet. Joel stämmer av betalningar och packar på adminsidan.
 
 ## Miljöer
 
@@ -45,8 +45,9 @@ till försäljningens egen Gmail.
 ## Betalflödet
 
 `ny` (beställd, varorna hålls 60 minuter) → `anmald` (köparen trycker *Jag har betalat*) →
-`betald` (Joel har stämt av, köparen får mejl) → `klar` (packad och klar att hämta, köparen får
-mejl med adressen) → `hamtad` (Joel markerar när köparen har varit där). Eller `avbruten`.
+`betald` (Joel har stämt av, köparen får mejl, köparen ser *Packas*) → `klar` (packad och klar att
+hämta, köparen får mejl med adressen och bokar en tid, `hamttid`) → `hamtad` (Joel markerar när
+köparen har varit där). Eller `avbruten`.
 Köparen kan bara avbryta medan beställningen är `ny`.
 
 Hämtadressen står bara i mejlet, från hemligheten `HAMTADRESS` i Supabase. På sidan och i repot

@@ -206,7 +206,7 @@ class T:
     def anmal_betalning(self, nr):
         self.oppna("/order/" + nr)
         self.page.click('[data-a="anmal"]')
-        self.page.wait_for_selector("#view .pill:has-text('Betalning anmäld')")
+        self.page.wait_for_selector("#view .pill:has-text('Betalningen stäms av')")
         self.vanta()
 
     def admin_status(self, nr, status):

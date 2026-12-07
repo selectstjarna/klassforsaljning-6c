@@ -113,13 +113,15 @@ Steg
 1. En köpare beställer, swishar och trycker **Jag har betalat**.
 2. Admin hittar ordern under **Att stämma av** och trycker **Betald**.
 3. Admin packar och trycker **Klar att hämta**.
-4. Admin trycker **Hämtad** när köparen har varit där.
+4. Köparen bokar en tid för hämtning och ändrar den sedan.
+5. Admin trycker **Hämtad** när köparen har varit där.
 
 Förväntat
 - Efter anmälan säger ordersidan och startsidan att betalningen stäms av. Räknaren i menyn är inte längre orange.
 - När admin trycker Betald och Klar att hämta mejlas köparen. Admin får besked om att mejlet gick iväg, och raden visar att köparen är mejlad. I demoläget skickas inga riktiga mejl.
-- Efter Betald står det på startsidan att beställningen packas och att ett mejl kommer när den är klar att hämta.
-- Efter Klar att hämta ber startsidan och ordersidan köparen föreslå en tid mellan 18 och 21, med sms till 070-441 91 04 eller genom att svara på mejlet. Adressen står inte på sidan, bara i mejlet. Inget står om skolan.
+- Efter Betald visar ordern **Packas**, och startsidan säger att ett mejl kommer när den är klar att hämta. Det går inte att boka tid än.
+- Efter Klar att hämta bokar köparen en tid på ordersidan: en dag och ett av fönstren 18–19, 19–20 eller 20–21. Tiden visas på ordern, på startsidan och för admin, och går att ändra. Passar ingen tid finns numret 070-441 91 04, eller så svarar man på mejlet.
+- Adressen står inte på sidan, bara i mejlet. Inget står om skolan.
 - Hämtad räknas inte längre som pågående.
 
 ### S07 · Admin: översikt, packlista, lager och barn

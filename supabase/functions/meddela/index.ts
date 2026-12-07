@@ -81,7 +81,7 @@ Deno.serve(async (req) => {
 
 Tack! Vi har tagit emot din betalning på ${kr(b.summa_ore)} för order ${b.ordernummer}.
 
-Nu packar vi varorna. Du får ett mejl till när de är klara att hämta hos oss i Vasastan.
+Nu packar vi varorna. Du får ett mejl till när de är klara att hämta hos oss i Vasastan, och då bokar du en tid på beställningssidan.
 
 Din beställning:
 ${varor}
@@ -96,11 +96,12 @@ Nu är order ${b.ordernummer} packad och klar att hämta.
 
 ${varor}
 
-Föreslå en dag och en tid ${HAMTTID} när du vill hämta. Svara på det här mejlet eller sms:a Joel på ${SMS}.
+Boka en tid för hämtning, en kväll ${HAMTTID}, här:
+${lank}
+
+Passar ingen tid? Svara på det här mejlet eller sms:a Joel på ${SMS}, så hittar vi en annan.
 
 ${adress}
-
-Se beställningen: ${lank}
 
 God jul!
 ${SIGNATUR}`;

@@ -15,19 +15,43 @@ export const utgangen = b => b.status === "ny" && reservationSlut(b) <= new Date
 // Status att visa: en ny beställning vars reservation gått ut visas som "utgangen".
 export const visadStatus = b => (utgangen(b) ? "utgangen" : b.status);
 
+// text: på adminsidan. kund: för köparen, om det ska stå något annat (vad som händer just nu).
 export const STATUS = {
   ny: { text: "Väntar på betalning", klass: "warn" },
   utgangen: { text: "Reservationen har gått ut", klass: "off" },
-  anmald: { text: "Betalning anmäld", klass: "done" },
-  betald: { text: "Betald", klass: "good" },
+  anmald: { text: "Betalning anmäld", kund: "Betalningen stäms av", klass: "done" },
+  betald: { text: "Betald", kund: "Packas", klass: "done" },
   klar: { text: "Klar att hämta", klass: "warn" },
   hamtad: { text: "Hämtad", klass: "good" },
   avbruten: { text: "Avbruten", klass: "off" },
 };
-// Tar en status eller en beställning.
-export const statusPill = st => {
+// Svensk tid oavsett vilken tidszon webbläsaren har.
+const sthlmf = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Stockholm", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", hourCycle: "h23" });
+export const sthlmDelar = t => {
+  const p = Object.fromEntries(sthlmf.formatToParts(new Date(t)).map(x => [x.type, x.value]));
+  return { y: +p.year, m: +p.month, d: +p.day, h: +p.hour };
+};
+// Tidpunkten för klockslaget h:00 svensk tid en viss dag.
+export const sthlmTid = (y, m, d, h) => {
+  const gissning = Date.UTC(y, m - 1, d, h);
+  const p = sthlmDelar(gissning);
+  return new Date(gissning - (Date.UTC(p.y, p.m - 1, p.d, p.h) - gissning));
+};
+
+// Bokad hämtningstid: hamttid är början på ett fönster om en timme. "tis 9 dec kl 19–20".
+const dagf = new Intl.DateTimeFormat("sv-SE", { weekday: "short", day: "numeric", month: "short", timeZone: "Europe/Stockholm" });
+const timf = new Intl.DateTimeFormat("sv-SE", { hour: "numeric", timeZone: "Europe/Stockholm" });
+export const hamtText = t => {
+  const d = new Date(t);
+  return `${dagf.format(d).replace(".", "")} kl ${timf.format(d)}–${timf.format(new Date(d.getTime() + 3600e3))}`;
+};
+
+// Tar en status eller en beställning. kund = texten köparen ser.
+export const statusPill = (st, { kund = false } = {}) => {
   const k = typeof st === "string" ? st : visadStatus(st);
-  return `<span class="pill ${STATUS[k].klass}">${STATUS[k].text}</span>`;
+  let text = (kund && STATUS[k].kund) || STATUS[k].text;
+  if (kund && k === "klar" && st.hamttid) text = "Hämtas " + hamtText(st.hamttid).replace(" kl ", " ");
+  return `<span class="pill ${STATUS[k].klass}">${esc(text)}</span>`;
 };
 
 export const normNamn = s => String(s || "").trim().replace(/\s+/g, " ").toLowerCase();

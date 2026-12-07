@@ -3,6 +3,7 @@
 import { CONFIG } from "./config.js";
 import { startKatalog } from "./data.js";
 import { gruppris, styckpris } from "./pricing.js";
+import { sthlmDelar } from "./ui.js";
 
 export const DEMO = !CONFIG.supabaseUrl;
 
@@ -10,7 +11,7 @@ export async function skapaApi() {
   return DEMO ? demoApi() : supabaseApi();
 }
 
-const RAD_SELECT = "id, ordernummer, barn, status, summa_ore, rabatt_ore, skapad, anmald, betald, klar, hamtad, avbruten, mejl_betald, mejl_klar, user_id, bestallning_rad(variant_id, antal)";
+const RAD_SELECT = "id, ordernummer, barn, status, summa_ore, rabatt_ore, skapad, anmald, betald, klar, hamtad, hamttid, avbruten, mejl_betald, mejl_klar, user_id, bestallning_rad(variant_id, antal)";
 
 async function supabaseApi() {
   const { createClient } = await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm");
@@ -55,6 +56,7 @@ async function supabaseApi() {
     bestallning: nr => data(sb.from("bestallning").select(RAD_SELECT).eq("ordernummer", nr).maybeSingle()),
     avbryt: id => data(sb.rpc("avbryt_bestallning", { p_id: id })),
     markeraBetald: id => data(sb.rpc("markera_betald", { p_id: id })),
+    bokaHamtning: (id, tid) => data(sb.rpc("boka_hamtning", { p_id: id, p_tid: tid })),
     arAdmin: () => data(sb.rpc("ar_admin")),
     admin: {
       bestallningar: () => data(sb.from("bestallning").select(RAD_SELECT + ", profil(namn, epost)").order("skapad")),
@@ -87,7 +89,7 @@ async function supabaseApi() {
 // ---------------------------------------------------------------------------
 // Demoläge: samma regler som i databasen, men allt ligger i webbläsarens localStorage.
 // ---------------------------------------------------------------------------
-const NYCKEL = "klassforsaljning-6c-demo-v17";
+const NYCKEL = "klassforsaljning-6c-demo-v18";
 export const DEMOKOD = "123456";
 
 function demoStart() {
@@ -111,7 +113,7 @@ function demoStart() {
     s.bestallningar.push({
       id: "o" + i, ordernummer: ["KQ7M", "HX4T", "RB9P", "WN3F"][i], user_id: id, barn, status, summa_ore: summa, rabatt_ore: rabatt,
       skapad: t, anmald: status !== "ny" ? t : null, betald: ["betald", "klar"].includes(status) ? t : null,
-      klar: status === "klar" ? t : null, hamtad: null, avbruten: null, mejl_betald: null, mejl_klar: null,
+      klar: status === "klar" ? t : null, hamtad: null, hamttid: null, avbruten: null, mejl_betald: null, mejl_klar: null,
       bestallning_rad: rader.map(([variant_id, antal]) => ({ variant_id, antal })),
     });
   });
@@ -205,7 +207,7 @@ function demoApi() {
       while (s.bestallningar.some(b => b.ordernummer === nr));
       const b = {
         id: "o" + Date.now(), ordernummer: nr, user_id: u.id, barn: barn.trim(), status: "ny", summa_ore: summa, rabatt_ore: rabatt,
-        skapad: new Date().toISOString(), anmald: null, betald: null, klar: null, hamtad: null, avbruten: null, mejl_betald: null, mejl_klar: null,
+        skapad: new Date().toISOString(), anmald: null, betald: null, klar: null, hamtad: null, hamttid: null, avbruten: null, mejl_betald: null, mejl_klar: null,
         bestallning_rad: Object.entries(korg).map(([variant_id, antal]) => ({ variant_id, antal })),
       };
       s.bestallningar.push(b);
@@ -241,6 +243,18 @@ function demoApi() {
         if (b.bestallning_rad.some(r => k[r.variant_id] < r.antal)) throw new Error("Reservationen har gått ut och några av varorna hann ta slut. Hör av dig till Joel om du redan har swishat.");
       }
       b.status = "anmald"; b.anmald = new Date().toISOString(); spara(); return klon(b);
+    },
+    async bokaHamtning(id, tid) {
+      await vanta();
+      const u = inloggad();
+      const b = s.bestallningar.find(x => x.id === id && x.user_id === u.id);
+      if (!b) throw new Error("Beställningen finns inte.");
+      if (b.status === "hamtad") throw new Error("Varorna är redan hämtade.");
+      if (b.status !== "klar") throw new Error("Du kan boka en tid när varorna är packade. Du får ett mejl när de är klara.");
+      const d = new Date(tid);
+      if (![18, 19, 20].includes(sthlmDelar(d).h) || d.getUTCMinutes() || d.getUTCSeconds()) throw new Error("Välj en tid mellan 18 och 21.");
+      if (d.getTime() + 3600e3 <= Date.now()) throw new Error("Den tiden har redan varit. Välj en senare.");
+      b.hamttid = d.toISOString(); spara(); return klon(b);
     },
     async arAdmin() { return true; },
     admin: {
