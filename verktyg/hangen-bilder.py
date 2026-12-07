@@ -1,24 +1,45 @@
 # Används för att göra produktbilderna i web/img av fotona på hängena (6 dec 2026).
 # Sökvägarna pekar på fotona som de låg i Claude-sessionen; ändra UP om du kör om skriptet.
 # Kräver numpy, pillow och scipy.
+# Bearbetningen är lätt (variant C, vald 7 december): ljuset jämnas ut över bilden och blir lite
+# ljusare, men färgerna är fotots egna. Ingen vitbalans, tonkurva eller vinjett.
 # Beskär hängesfotona till enhetliga kvadratiska bilder, en per hänge, och
 # gör mörka (MDF) versioner av de motiv där det bara finns ett ljust hänge.
 import sys
 from PIL import Image, ImageOps, ImageEnhance, ImageFilter
 import numpy as np
-from bildstil import spara
+from scipy import ndimage
 
 UP = "/mnt/user-data/uploads/"
 UT = "/home/claude/klassforsaljning-6c/web/img/"
 PAPPER = np.array([246, 246, 244], np.float32)
 
+MAL = 205  # pappret efter bearbetningen, lite ljusare än i fotona
+
+
+def lattbearbeta(a):
+    """Jämna ut ljuset (färgen behålls) och gör bilden lite ljusare med samma faktor i alla kanaler."""
+    lum = a.mean(-1)
+    ref = np.median(a[lum > np.percentile(lum, 50)], axis=0)
+    mork = ndimage.binary_dilation(lum < ref.mean() * 0.85, iterations=30)
+    p = a.copy(); p[mork] = ref
+    ljus = np.stack([ndimage.gaussian_filter(p[..., c], 120) for c in range(3)], -1)
+    return a * (ref / ljus) * (MAL / ref.mean())
+
+
 def ladda(fil, rotera=0):
+    """Returnerar (bild för masker, bearbetad bild). Maskerna kräver pappret normaliserat till PAPPER."""
     im = ImageOps.exif_transpose(Image.open(UP + fil)).convert("RGB")
     if rotera: im = im.rotate(rotera, expand=True)
     a = np.asarray(im).astype(np.float32)
     ref = np.median(a.reshape(-1, 3), axis=0)
-    a = np.maximum(a * (PAPPER / ref), 0)  # klipps först i bildstil.tona, så att högdagrarna finns kvar
-    return a
+    return np.maximum(a * (PAPPER / ref), 0), lattbearbeta(a)
+
+
+def spara(a, fil, storlek=600):
+    im = Image.fromarray(np.clip(a, 0, 255).astype(np.uint8))
+    im = im.resize((storlek, storlek) if isinstance(storlek, int) else storlek, Image.LANCZOS)
+    im.save(fil, quality=86, optimize=True, progressive=True)
 
 def tramask(a):
     r, g, b = a[..., 0], a[..., 1], a[..., 2]
@@ -29,7 +50,6 @@ def tramask(a):
 def bbox(mask, x0, x1):
     # Hänget är den största sammanhängande träytan i bildhalvan. Bordskanter och
     # skuggor som når bildkanten räknas inte.
-    from scipy import ndimage
     m = ndimage.binary_closing(mask[:, x0:x1], iterations=3)
     lab_, n = ndimage.label(m)
     h, w = m.shape
@@ -70,12 +90,10 @@ def fran_lab(l, M, B):
     lms = 10 ** (l @ np.linalg.inv(B).T)
     return np.clip(lms @ np.linalg.inv(M).T * 255, 0, 255)
 
-def gor_mork(a, kalla_mork):
+def gor_mork(a, mask, kalla_mork, kmask):
     # Flytta träfärgen i det ljusa hänget till färgen hos riktiga MDF-hängen.
-    mask = tramask(a)
     l, M, B = lab(a)
     lk, _, _ = lab(kalla_mork)
-    kmask = tramask(kalla_mork)
     src, dst = l[mask], lk[kmask]
     ny = (l - src.mean(0)) / (src.std(0) + 1e-6) * dst.std(0) + dst.mean(0)
     # MDF har nästan ingen ådring: dämpa ljusvariationen något.
@@ -97,7 +115,7 @@ PAR = {  # fil, motivnyckel
 }
 gjorda = []
 for fil, nyckel in PAR.items():
-    a = ladda(fil); m = tramask(a); w = a.shape[1]
+    n, a = ladda(fil); m = tramask(n); w = a.shape[1]
     vb, hb = bbox(m, 0, w // 2), bbox(m, w // 2, w)
     mitt = (vb[2] + hb[0]) // 2
     kvadrat(a, vb, f"ljusa-{nyckel}.jpg", xgrans=(0, mitt))
@@ -112,14 +130,15 @@ for fil, nyckel in PAR.items():
         spara(a[ruta[1]:ruta[3], ruta[0]:ruta[2]], UT + "hangen-jamforelse.jpg", storlek=(1200, 900))
 
 # Riktigt MDF-hänge att hämta färgen från.
-mdf = ladda("5c911dfd-image.jpg"); mdf = mdf[:, mdf.shape[1] // 2:]
+mdf_n, mdf = ladda("5c911dfd-image.jpg"); halv = mdf.shape[1] // 2
+mdf, mdf_mask = mdf[:, halv:], tramask(mdf_n[:, halv:])
 for fil, nyckel, rot in [("6f41d08a-image.jpg", "koppartalten", -90), ("543df8b5-image.jpg", "stadsbiblioteket", 0)]:
-    a = ladda(fil, rot); m = tramask(a); w = a.shape[1]
+    n, a = ladda(fil, rot); m = tramask(n); w = a.shape[1]
     box = bbox(m, 0, w)
     kvadrat(a, box, f"ljusa-{nyckel}.jpg")
-    mork = gor_mork(a, mdf)
+    mork = gor_mork(a, m, mdf, mdf_mask)
     kvadrat(mork, box, f"morka-{nyckel}.jpg")
-    print(nyckel, "ljus", a[m].mean(0).round(), "mörk", mork[m].mean(0).round(), "riktig MDF", mdf[tramask(mdf)].mean(0).round())
+    print(nyckel, "ljus", a[m].mean(0).round(), "mörk", mork[m].mean(0).round(), "riktig MDF", mdf[mdf_mask].mean(0).round())
     gjorda += [f"ljusa-{nyckel}", f"morka-{nyckel}"]
 
 # Kontaktark för granskning
@@ -127,5 +146,5 @@ n = len(gjorda); ark = Image.new("RGB", (9 * 200, ((n + 8) // 9) * 200 + 450), "
 for i, g in enumerate(sorted(gjorda, key=lambda s: (s.split("-", 1)[1], s))):
     ark.paste(Image.open(UT + g + ".jpg").resize((200, 200)), ((i % 9) * 200, (i // 9) * 200))
 ark.paste(Image.open(UT + "hangen-jamforelse.jpg").resize((600, 450)), (0, ((n + 8) // 9) * 200))
-ark.save("/tmp/ark/hangen-ark.jpg", quality=80)
+import os; os.makedirs("/tmp/ark", exist_ok=True); ark.save("/tmp/ark/hangen-ark.jpg", quality=80)
 print(sorted(gjorda))
