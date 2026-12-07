@@ -20,8 +20,7 @@ export const STATUS = {
   ny: { text: "Väntar på betalning", klass: "warn" },
   utgangen: { text: "Reservationen har gått ut", klass: "off" },
   anmald: { text: "Betalning anmäld", kund: "Betalningen stäms av", klass: "done" },
-  betald: { text: "Betald", kund: "Packas", klass: "done" },
-  klar: { text: "Klar att hämta", klass: "warn" },
+  betald: { text: "Betald", kund: "Boka hämtning", klass: "good" },
   hamtad: { text: "Hämtad", klass: "good" },
   avbruten: { text: "Avbruten", klass: "off" },
 };
@@ -49,9 +48,10 @@ export const hamtText = t => {
 // Tar en status eller en beställning. kund = texten köparen ser.
 export const statusPill = (st, { kund = false } = {}) => {
   const k = typeof st === "string" ? st : visadStatus(st);
-  let text = (kund && STATUS[k].kund) || STATUS[k].text;
-  if (kund && k === "klar" && st.hamttid) text = "Hämtas " + hamtText(st.hamttid).replace(" kl ", " ");
-  return `<span class="pill ${STATUS[k].klass}">${esc(text)}</span>`;
+  let text = (kund && STATUS[k].kund) || STATUS[k].text, klass = STATUS[k].klass;
+  // Betald: köparen ser om hämtningen är bokad eller om hen behöver boka.
+  if (kund && k === "betald") st.hamttid ? (text = "Hämtas " + hamtText(st.hamttid).replace(" kl ", " ")) : (klass = "warn");
+  return `<span class="pill ${klass}">${esc(text)}</span>`;
 };
 
 export const normNamn = s => String(s || "").trim().replace(/\s+/g, " ").toLowerCase();

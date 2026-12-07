@@ -11,7 +11,7 @@ export async function skapaApi() {
   return DEMO ? demoApi() : supabaseApi();
 }
 
-const RAD_SELECT = "id, ordernummer, barn, status, summa_ore, rabatt_ore, skapad, anmald, betald, klar, hamtad, hamttid, avbruten, mejl_betald, mejl_klar, user_id, bestallning_rad(variant_id, antal)";
+const RAD_SELECT = "id, ordernummer, barn, status, summa_ore, rabatt_ore, skapad, anmald, betald, hamtad, hamttid, avbruten, mejl_betald, user_id, bestallning_rad(variant_id, antal)";
 
 async function supabaseApi() {
   const { createClient } = await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm");
@@ -57,12 +57,13 @@ async function supabaseApi() {
     avbryt: id => data(sb.rpc("avbryt_bestallning", { p_id: id })),
     markeraBetald: id => data(sb.rpc("markera_betald", { p_id: id })),
     bokaHamtning: (id, tid) => data(sb.rpc("boka_hamtning", { p_id: id, p_tid: tid })),
+    hamtadress: () => data(sb.rpc("hamtadress")),
     arAdmin: () => data(sb.rpc("ar_admin")),
     admin: {
       bestallningar: () => data(sb.from("bestallning").select(RAD_SELECT + ", profil(namn, epost)").order("skapad")),
       profiler: () => data(sb.from("profil").select("*")),
       sattStatus: (id, status) => data(sb.rpc("satt_status", { p_id: id, p_status: status })),
-      // Mejlar köparen att betalningen kommit in ("betald") eller att varorna är klara att hämta ("klar").
+      // Mejlar köparen att betalningen kommit in, med adressen och länken för att boka hämtning.
       async meddela(id, typ) {
         const { data: svar, error } = await sb.functions.invoke("meddela", { body: { id, typ } });
         if (error) {
@@ -89,7 +90,7 @@ async function supabaseApi() {
 // ---------------------------------------------------------------------------
 // Demoläge: samma regler som i databasen, men allt ligger i webbläsarens localStorage.
 // ---------------------------------------------------------------------------
-const NYCKEL = "klassforsaljning-6c-demo-v18";
+const NYCKEL = "klassforsaljning-6c-demo-v19";
 export const DEMOKOD = "123456";
 
 function demoStart() {
@@ -101,7 +102,7 @@ function demoStart() {
     ["demo-1", "Eva Exempelsson", "Alva", "ny", [["ljusa-karlbergs-slott", 2], ["morka-norra-tornen", 1]], 20 * h],
     ["demo-2", "Omar Påhittad", "Leo", "betald", [["coasters-runda-koppartalten", 3], ["coasters-tak-gustav-vasa-kyrka", 3]], 30 * h],
     ["demo-2", "Omar Påhittad", "Leo", "anmald", [["etiketter", 1]], 2 * h],
-    ["demo-3", "Lisa Låtsas", "Ines", "klar", [["kakformar-sven-harrys", 3]], 50 * h],
+    ["demo-3", "Lisa Låtsas", "Ines", "hamtad", [["kakformar-sven-harrys", 3]], 50 * h],
   ];
   for (const [id, namn, barn] of exempel) {
     if (!s.profiler.some(p => p.user_id === id)) s.profiler.push({ user_id: id, namn, epost: id + "@exempel.se", barn: [barn], skapad: new Date(nu - 60 * h).toISOString() });
@@ -112,8 +113,8 @@ function demoStart() {
     const t = new Date(nu - sedan).toISOString();
     s.bestallningar.push({
       id: "o" + i, ordernummer: ["KQ7M", "HX4T", "RB9P", "WN3F"][i], user_id: id, barn, status, summa_ore: summa, rabatt_ore: rabatt,
-      skapad: t, anmald: status !== "ny" ? t : null, betald: ["betald", "klar"].includes(status) ? t : null,
-      klar: status === "klar" ? t : null, hamtad: null, hamttid: null, avbruten: null, mejl_betald: null, mejl_klar: null,
+      skapad: t, anmald: status !== "ny" ? t : null, betald: ["betald", "hamtad"].includes(status) ? t : null,
+      hamtad: status === "hamtad" ? t : null, hamttid: null, avbruten: null, mejl_betald: null,
       bestallning_rad: rader.map(([variant_id, antal]) => ({ variant_id, antal })),
     });
   });
@@ -151,7 +152,7 @@ function demoApi() {
   const klon = x => JSON.parse(JSON.stringify(x));
   const vanta = () => new Promise(r => setTimeout(r, 120));
   // Samma regel som reserverar() i databasen: en ny beställning håller varorna i 60 minuter.
-  const reserverar = b => ["anmald", "betald", "klar", "hamtad"].includes(b.status)
+  const reserverar = b => ["anmald", "betald", "hamtad"].includes(b.status)
     || (b.status === "ny" && Date.now() - new Date(b.skapad).getTime() < 60 * 60e3);
   const kvar = () => Object.fromEntries(s.varianter.map(v => [v.id, v.antal_totalt - s.bestallningar
     .filter(reserverar).flatMap(b => b.bestallning_rad).filter(r => r.variant_id === v.id)
@@ -207,7 +208,7 @@ function demoApi() {
       while (s.bestallningar.some(b => b.ordernummer === nr));
       const b = {
         id: "o" + Date.now(), ordernummer: nr, user_id: u.id, barn: barn.trim(), status: "ny", summa_ore: summa, rabatt_ore: rabatt,
-        skapad: new Date().toISOString(), anmald: null, betald: null, klar: null, hamtad: null, hamttid: null, avbruten: null, mejl_betald: null, mejl_klar: null,
+        skapad: new Date().toISOString(), anmald: null, betald: null, hamtad: null, hamttid: null, avbruten: null, mejl_betald: null,
         bestallning_rad: Object.entries(korg).map(([variant_id, antal]) => ({ variant_id, antal })),
       };
       s.bestallningar.push(b);
@@ -236,7 +237,7 @@ function demoApi() {
       const u = inloggad();
       const b = s.bestallningar.find(x => x.id === id && x.user_id === u.id);
       if (!b) throw new Error("Beställningen finns inte.");
-      if (["anmald", "betald", "klar", "hamtad"].includes(b.status)) return klon(b);
+      if (["anmald", "betald", "hamtad"].includes(b.status)) return klon(b);
       if (b.status === "avbruten") throw new Error("Beställningen är avbruten. Hör av dig till Joel om du redan har swishat.");
       if (!reserverar(b)) {
         const k = kvar();
@@ -250,11 +251,19 @@ function demoApi() {
       const b = s.bestallningar.find(x => x.id === id && x.user_id === u.id);
       if (!b) throw new Error("Beställningen finns inte.");
       if (b.status === "hamtad") throw new Error("Varorna är redan hämtade.");
-      if (b.status !== "klar") throw new Error("Du kan boka en tid när varorna är packade. Du får ett mejl när de är klara.");
+      if (b.status !== "betald") throw new Error("Du kan boka en tid när betalningen är avstämd. Du får ett mejl då.");
       const d = new Date(tid);
       if (![18, 19, 20].includes(sthlmDelar(d).h) || d.getUTCMinutes() || d.getUTCSeconds()) throw new Error("Välj en tid mellan 18 och 21.");
+      const p = sthlmDelar(d), dag = new Date(Date.UTC(p.y, p.m - 1, p.d));
+      if ((CONFIG.hamtInteDagar || []).includes(dag.getUTCDay())) throw new Error("Hämtning går inte på fredagar och lördagar. Välj en annan dag.");
+      if (CONFIG.hamtSista && dag.toISOString().slice(0, 10) > CONFIG.hamtSista) throw new Error("Sista dagen för hämtning är 17 december. Sms:a Joel om det inte passar.");
       if (d.getTime() + 3600e3 <= Date.now()) throw new Error("Den tiden har redan varit. Välj en senare.");
       b.hamttid = d.toISOString(); spara(); return klon(b);
+    },
+    async hamtadress() {
+      const u = s.session;
+      const ok = u && s.bestallningar.some(b => b.user_id === u.id && ["betald", "hamtad"].includes(b.status));
+      return ok ? "Exempelgatan 1, port A, 2 tr (påhittad i demoläget)" : null;
     },
     async arAdmin() { return true; },
     admin: {
@@ -269,8 +278,7 @@ function demoApi() {
         const nu = new Date().toISOString();
         b.status = status;
         if (status === "ny") b.anmald = null;
-        b.betald = ["betald", "klar", "hamtad"].includes(status) ? b.betald || nu : null;
-        b.klar = ["klar", "hamtad"].includes(status) ? b.klar || nu : null;
+        b.betald = ["betald", "hamtad"].includes(status) ? b.betald || nu : null;
         b.hamtad = status === "hamtad" ? b.hamtad || nu : null;
         b.avbruten = status === "avbruten" ? b.avbruten || nu : null;
         spara(); return klon(b);

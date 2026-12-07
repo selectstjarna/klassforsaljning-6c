@@ -1,4 +1,4 @@
-// Mejlar köparen när Joel markerar en beställning som betald eller klar att hämta.
+// Mejlar köparen när Joel markerar en beställning som betald: adressen och länken för att boka hämtning.
 // Anropas från adminsidan: supabase.functions.invoke("meddela", { body: { id, typ } }).
 // Skickar från Gmail-kontot via SMTP (port 465). Hemligheten GMAIL_APP_PASSWORD läggs in i
 // Supabase (Edge Functions → Secrets) och syns aldrig i koden.
@@ -7,7 +7,7 @@
 // till adresser i hemligheten TESTADRESSER (kommaseparerad, valfri). Alla andra mejl skickas i
 // stället till försäljningens egen Gmail, med den riktiga mottagaren överst i texten.
 //
-// Hämtadressen står i hemligheten HAMTADRESS, så den bara syns i mejlet till den som har betalat.
+// Hämtadressen ligger i databasen (tabellen installning, nyckeln hamtadress) och står aldrig i koden.
 import { createClient } from "npm:@supabase/supabase-js@2";
 import nodemailer from "npm:nodemailer@6.9.16";
 
@@ -31,7 +31,6 @@ function mottagare(epost: string, amne: string, text: string) {
 const SIGNATUR = "Hälsningar\nJoel och klass 6C";
 const SMS = "070-441 91 04";
 const HAMTTID = "mellan 18 och 21";
-const HAMTADRESS = (Deno.env.get("HAMTADRESS") ?? "").trim();
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -47,7 +46,7 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   try {
     const { id, typ } = await req.json();
-    if (!id || !["betald", "klar"].includes(typ)) return svara(400, { fel: "Fel anrop." });
+    if (!id || typ !== "betald") return svara(400, { fel: "Fel anrop." });
 
     const url = Deno.env.get("SUPABASE_URL")!;
     // Bara admin får skicka: fråga databasen som den som anropar.
@@ -70,38 +69,24 @@ Deno.serve(async (req) => {
       .map((r) => `  ${r.antal} × ${r.variant.artikel.namn}${r.variant.motiv ? ", " + r.variant.motiv : ""}`).join("\n");
     const lank = `${SIDA}/#/order/${b.ordernummer}`;
 
-    const amne = typ === "betald"
-      ? `Betalningen är mottagen, order ${b.ordernummer}`
-      : `Dina julsaker är klara att hämta, order ${b.ordernummer}`;
-    const adress = HAMTADRESS
-      ? `Adress: ${HAMTADRESS}`
-      : "Adressen får du när vi har bestämt en tid.";
-    const text = typ === "betald"
-      ? `Hej${fornamn ? " " + fornamn : ""}!
+    const { data: inst } = await db.from("installning").select("varde").eq("nyckel", "hamtadress").maybeSingle();
+    const adress = inst?.varde ? `Adress: ${inst.varde}` : "Adressen får du när vi har bestämt en tid.";
+
+    const amne = `Betalningen är mottagen, order ${b.ordernummer}`;
+    const text = `Hej${fornamn ? " " + fornamn : ""}!
 
 Tack! Vi har tagit emot din betalning på ${kr(b.summa_ore)} för order ${b.ordernummer}.
 
-Nu packar vi varorna. Du får ett mejl till när de är klara att hämta hos oss i Vasastan, och då bokar du en tid på beställningssidan.
+Du hämtar varorna hos oss i Vasastan. Boka en tid här, en kväll ${HAMTTID} söndag–torsdag, senast 17 december:
+${lank}
+
+${adress}
+
+Passar ingen tid? Svara på det här mejlet eller sms:a Joel på ${SMS}, så hittar vi en annan.
 
 Din beställning:
 ${varor}
 Summa: ${kr(b.summa_ore)}
-
-Se beställningen: ${lank}
-
-${SIGNATUR}`
-      : `Hej${fornamn ? " " + fornamn : ""}!
-
-Nu är order ${b.ordernummer} packad och klar att hämta.
-
-${varor}
-
-Boka en tid för hämtning, en kväll ${HAMTTID}, här:
-${lank}
-
-Passar ingen tid? Svara på det här mejlet eller sms:a Joel på ${SMS}, så hittar vi en annan.
-
-${adress}
 
 God jul!
 ${SIGNATUR}`;
@@ -113,7 +98,7 @@ ${SIGNATUR}`;
     const m = mottagare(profil.epost, amne, text);
     await smtp.sendMail({ from: `"${AVSANDARNAMN}" <${AVSANDARE}>`, to: m.till, subject: m.amne, text: m.text });
 
-    await db.from("bestallning").update({ [typ === "betald" ? "mejl_betald" : "mejl_klar"]: new Date().toISOString() }).eq("id", id);
+    await db.from("bestallning").update({ mejl_betald: new Date().toISOString() }).eq("id", id);
     return svara(200, { till: m.till });
   } catch (e) {
     // Syns under Edge Functions → meddela → Logs i Supabase.

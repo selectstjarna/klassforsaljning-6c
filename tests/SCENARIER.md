@@ -105,23 +105,21 @@ Förväntat
 - Räknaren i menyn och raden på startsidan försvinner.
 - När betalningen är anmäld går beställningen inte längre att avbryta själv.
 
-### S06 · Hela betalflödet: anmäld, betald, klar att hämta, hämtad
+### S06 · Hela betalflödet: anmäld, betald, bokad hämtning, hämtad
 - **Enheter:** dator, mobil
 - **Körs:** automatiskt
 
 Steg
 1. En köpare beställer, swishar och trycker **Jag har betalat**.
 2. Admin hittar ordern under **Att stämma av** och trycker **Betald**.
-3. Admin packar och trycker **Klar att hämta**.
-4. Köparen bokar en tid för hämtning och ändrar den sedan.
-5. Admin trycker **Hämtad** när köparen har varit där.
+3. Köparen bokar en tid för hämtning och ändrar den sedan.
+4. Admin trycker **Hämtad** när köparen har varit där.
 
 Förväntat
-- Efter anmälan säger ordersidan och startsidan att betalningen stäms av. Räknaren i menyn är inte längre orange.
-- När admin trycker Betald och Klar att hämta mejlas köparen. Admin får besked om att mejlet gick iväg, och raden visar att köparen är mejlad. I demoläget skickas inga riktiga mejl.
-- Efter Betald visar ordern **Packas**, och startsidan säger att ett mejl kommer när den är klar att hämta. Det går inte att boka tid än.
-- Efter Klar att hämta bokar köparen en tid på ordersidan: en dag och ett av fönstren 18–19, 19–20 eller 20–21. Tiden visas på ordern, på startsidan och för admin, och går att ändra. Passar ingen tid finns numret 070-441 91 04, eller så svarar man på mejlet.
-- Adressen står inte på sidan, bara i mejlet. Inget står om skolan.
+- Efter anmälan säger ordersidan och startsidan att betalningen stäms av. Räknaren i menyn är inte längre orange. Adressen syns inte, och det går inte att boka tid.
+- När admin trycker Betald mejlas köparen adressen och länken för att boka. Admin får besked om att mejlet gick iväg, och raden visar att köparen är mejlad. I demoläget skickas inga riktiga mejl.
+- Efter Betald visar ordern **Boka hämtning** och adressen. Köparen väljer en dag (söndag–torsdag, senast 17 december) och ett av fönstren 18–19, 19–20 eller 20–21. Tiden visas på ordern, på startsidan och för admin, och går att ändra. Passar ingen tid finns numret 070-441 91 04, eller så svarar man på mejlet.
+- Inget står om skolan.
 - Hämtad räknas inte längre som pågående.
 
 ### S07 · Admin: översikt, packlista, lager och barn
@@ -139,7 +137,7 @@ Steg
 Förväntat
 - Filtren och sökningen visar rätt rader.
 - Ångra går tillbaka till Väntar på betalning.
-- Packlistan är grupperad per köpare och visar vilket barn varje order köps av. Den kan markera ordrarna klara att hämta.
+- Packlistan är grupperad per köpare, i den ordning de hämtar, och visar vilket barn varje order köps av.
 - Lagersaldot sparas. Felaktiga prisnivåer nekas med ett meddelande.
 - Det avstämda barnet får en bock i orderlistan.
 - Att avbryta kräver två klick.
@@ -221,17 +219,16 @@ Förväntat
 - Finns varorna kvar går det bra att anmäla betalningen ändå, och då reserveras de igen.
 - På adminsidan syns obetalda beställningar med utgången reservation under **Utgångna**.
 
-### S14 · Riktigt mejl när admin markerar betald och klar att hämta
+### S14 · Riktigt mejl när admin markerar betald
 - **Enheter:** dator
 - **Körs:** manuellt
 
 Steg
 1. Lägg en testorder på testadressen med din egen e-post och tryck **Jag har betalat**.
-2. Markera den som **Betald** och sedan **Klar att hämta** på adminsidan.
+2. Markera den som **Betald** på adminsidan.
 
 Förväntat
-- Två mejl kommer från rodabergsskolan6c@gmail.com med ordernummer, varor och en länk till ordern. På testadressen har ämnet [TEST] först.
-- Mejlet om att varorna är klara har hämtadressen (hemligheten HAMTADRESS), sms-numret och tiden mellan 18 och 21.
+- Ett mejl kommer från rodabergsskolan6c@gmail.com med ordernummer, varor, adressen, länken för att boka hämtning och sms-numret. På testadressen har ämnet [TEST] först.
 - Adminsidan visar "Mejl skickat till …" och raden visar när köparen mejlades.
 
 ---
