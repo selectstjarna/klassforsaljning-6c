@@ -65,6 +65,8 @@ body.med-korg #cartbar { position: sticky; top: 88px; }
 .fot { border-top: 1px solid var(--linje); background: var(--yta); font-size: 13px; color: var(--mut); }
 .fot .wrap { display: flex; justify-content: space-between; gap: 12px; padding-top: 16px; padding-bottom: 16px; }
 .fot a { color: var(--mut); }
+.fot-hoger { display: flex; gap: 12px; align-items: baseline; }
+.fot .version { font-size: 12px; opacity: .8; }
 
 /* ---------- Knappar och fält ---------- */
 .knapp { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 42px; padding: 0 18px; border-radius: var(--r);

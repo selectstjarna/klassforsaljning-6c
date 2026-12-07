@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node tests/schema.test.mjs supabase/schema.sql",
+    "test": "node tests/schema.test.mjs supabase/migrations",
     "serve": "python3 -m http.server 8765 --directory web",
     "scenarier": "python3 tests/webb/kor.py"
   },

@@ -2,12 +2,30 @@
 // Anropas från adminsidan: supabase.functions.invoke("meddela", { body: { id, typ } }).
 // Skickar från Gmail-kontot via SMTP (port 465). Hemligheten GMAIL_APP_PASSWORD läggs in i
 // Supabase (Edge Functions → Secrets) och syns aldrig i koden.
+//
+// Samma kod körs i testdatabasen. Där får ämnesraden [TEST] framför sig, och mejlet går bara
+// till adresser i hemligheten TESTADRESSER (kommaseparerad, valfri). Alla andra mejl skickas i
+// stället till försäljningens egen Gmail, med den riktiga mottagaren överst i texten.
 import { createClient } from "npm:@supabase/supabase-js@2";
 import nodemailer from "npm:nodemailer@6.9.16";
 
 const AVSANDARE = "rodabergsskolan6c@gmail.com";
 const AVSANDARNAMN = "Julsaker 6C";
-const SIDA = "https://rodabergsskolan-6c.netlify.app";
+const PROD_REF = "qetugrmfhfwpbqnekmnj";
+const PROD = (Deno.env.get("SUPABASE_URL") ?? "").includes(PROD_REF);
+const SIDA = PROD ? "https://rodabergsskolan-6c.netlify.app" : "https://utveckling--rodabergsskolan-6c.netlify.app";
+const TESTADRESSER = (Deno.env.get("TESTADRESSER") ?? "").split(",").map((a) => a.trim().toLowerCase()).filter(Boolean);
+
+// Vem mejlet faktiskt ska till. I produktion alltid köparen.
+function mottagare(epost: string, amne: string, text: string) {
+  if (PROD) return { till: epost, amne, text };
+  const ok = TESTADRESSER.includes(epost.toLowerCase());
+  return {
+    till: ok ? epost : AVSANDARE,
+    amne: "[TEST] " + amne,
+    text: ok ? text : `(Testmiljön. Mejlet skulle ha gått till ${epost}.)\n\n` + text,
+  };
+}
 const SIGNATUR = "Hälsningar\nJoel och klass 6C";
 
 const CORS = {
@@ -80,10 +98,11 @@ ${SIGNATUR}`;
       host: "smtp.gmail.com", port: 465, secure: true,
       auth: { user: AVSANDARE, pass: Deno.env.get("GMAIL_APP_PASSWORD") },
     });
-    await smtp.sendMail({ from: `"${AVSANDARNAMN}" <${AVSANDARE}>`, to: profil.epost, subject: amne, text });
+    const m = mottagare(profil.epost, amne, text);
+    await smtp.sendMail({ from: `"${AVSANDARNAMN}" <${AVSANDARE}>`, to: m.till, subject: m.amne, text: m.text });
 
     await db.from("bestallning").update({ [typ === "betald" ? "mejl_betald" : "mejl_skickad"]: new Date().toISOString() }).eq("id", id);
-    return svara(200, { till: profil.epost });
+    return svara(200, { till: m.till });
   } catch (e) {
     return svara(500, { fel: e instanceof Error ? e.message : String(e) });
   }

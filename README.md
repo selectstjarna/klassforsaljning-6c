@@ -4,13 +4,27 @@ En beställningssida för 6C:s julsaker med Vasastansmotiv. Föräldrar loggar i
 
 - `web/index.html` – sidan för föräldrarna
 - `web/admin.html` – adminsidan: ordrar, packlista, lager och priser, avstämning av barnnamn
-- `supabase/schema.sql` – databasen: tabeller, regler, priser och startdata
+- `supabase/migrations/` – databasen: tabeller, regler, priser och startdata, en fil per ändring i den ordning de körs
+- `supabase/functions/meddela/` – edge-funktionen som mejlar köparen när en beställning är betald eller skickad
+- `CLAUDE.md` – miljöer, arbetssätt och regler för den som utvecklar sidan
 - `tests/schema.test.mjs` – testar databasen lokalt (`npm install && npm test`)
 - `tests/SCENARIER.md` – testscenarier i klartext; `tests/webb/` kör dem i en webbläsare på dator- och mobilstorlek (`npm run scenarier`, kräver Python och Playwright)
 
+## Miljöer
+
+| | Adress | Gren | Databas (Supabase) |
+|---|---|---|---|
+| Produktion | rodabergsskolan-6c.netlify.app | `main` | `qetugrmfhfwpbqnekmnj` |
+| Test | utveckling--rodabergsskolan-6c.netlify.app | `utveckling` | `rsmnhnjrahduznszqghs` |
+| Demo | localhost och andra adresser | – | ingen |
+
+`web/js/config.js` väljer databas efter adressen. Testversionen har en gul rad överst. Mejl från testdatabasen får `[TEST]` i ämnet och går bara till adresser i hemligheten `TESTADRESSER` (kommaseparerad). Övriga skickas till försäljningens Gmail i stället.
+
+Versionen (commit och byggtid) står i sidfoten och längst ner på adminsidan. Netlify skriver den med `verktyg/version.sh` vid varje bygge.
+
 ## Demoläge
 
-Så länge `supabaseUrl` i `web/js/config.js` är tom körs sidan i demoläge. Allt sparas då bara i webbläsaren och inloggningskoden är `123456`. På adminsidan är alla som loggar in admin.
+På andra adresser än de två ovan körs sidan i demoläge. Allt sparas då bara i webbläsaren och inloggningskoden är `123456`. På adminsidan är alla som loggar in admin.
 
 Prova lokalt: `npm run serve` och öppna http://localhost:8765.
 
@@ -23,7 +37,7 @@ Skapa ett eget Gmail-konto för försäljningen, slå på tvåstegsverifiering o
 ### 2. Supabase
 
 1. Skapa ett gratis projekt på supabase.com. Välj region Stockholm eller Frankfurt.
-2. **SQL Editor → New query**: klistra in hela `supabase/schema.sql` och tryck Run.
+2. Kör filerna i `supabase/migrations/` i ordning (SQL Editor, eller Supabase-verktyget `apply_migration`).
 3. **Authentication → Sign In / Providers → Email**: se till att e-post är påslaget.
 4. **Authentication → Emails → SMTP Settings**: slå på egen SMTP.
    - Host `smtp.gmail.com`, port `465`
@@ -32,11 +46,13 @@ Skapa ett eget Gmail-konto för försäljningen, slå på tvåstegsverifiering o
 5. **Authentication → Emails → Templates**: ändra både *Confirm signup* och *Magic Link* så att de skickar koden i stället för en länk, till exempel:
    - Ämne: `Din kod till julsakerna från 6C`
    - Text: `<p>Din kod är <b>{{ .Token }}</b></p><p>Skriv in den på beställningssidan. Den gäller i en timme.</p>`
-6. **Project Settings → API**: kopiera *Project URL* och *anon public key* in i `web/js/config.js`, tillsammans med ditt Swish-nummer och namn.
+6. **Project Settings → API**: kopiera *Project URL* och *publishable key* in i `web/js/config.js` under rätt adress.
+7. **Authentication → Rate Limits**: höj gränsen för mejl från 30 i timmen.
+8. **Edge Functions → Secrets**: lägg in `GMAIL_APP_PASSWORD` (applösenordet) och, i testprojektet, `TESTADRESSER`. Publicera funktionen `meddela`.
 
 ### 3. Webbsidan
 
-Koppla repot till Netlify (eller Cloudflare Pages). Netlifys gratisplan bygger inte privata repon som ägs av en organisation, så repot är publikt. Där finns inga hemligheter: adressen och den publika nyckeln i `config.js` syns ändå på sidan. Inget byggkommando behövs, publiceringsmappen är `web` (står redan i `netlify.toml`). Sidan publiceras om varje gång något pushas till `main`.
+Koppla repot till Netlify (eller Cloudflare Pages). Netlifys gratisplan bygger inte privata repon som ägs av en organisation, så repot är publikt. Där finns inga hemligheter: adressen och den publika nyckeln i `config.js` syns ändå på sidan. Publiceringsmappen är `web` (står redan i `netlify.toml`). Byggkommandot `sh verktyg/version.sh` skriver bara versionsnumret. Sidan publiceras om varje gång något pushas till `main`, och grenen `utveckling` publiceras på testadressen utan kostnad.
 
 Lägg sedan sidans adress under **Authentication → URL Configuration → Site URL** i Supabase.
 
@@ -52,7 +68,7 @@ Adminsidan ligger på `/admin.html`.
 
 ## Hur det fungerar
 
-- **Lager:** varje variant (artikel + motiv) har ett *totalt* antal. *Kvar* räknas fram som totalt minus allt i beställningar som inte är avbrutna. Lagret minskar alltså direkt när någon beställer, och en avbruten beställning lämnar tillbaka varorna.
+- **Lager:** varje variant (artikel + motiv) har ett *totalt* antal. *Kvar* räknas fram som totalt minus det som är reserverat. En ny beställning håller varorna i 60 minuter. När köparen trycker *Jag har betalat* hålls de tills vidare. En avbruten eller utgången beställning lämnar tillbaka varorna.
 - **Priser:** varje artikel hör till en prisgrupp med prisnivåer. Ett köp får den billigaste kombinationen för antalet i gruppen. Ljusa och mörka hängen delar grupp, så de går att blanda i "3 för 120 kr". Kakformar har en egen grupp med samma priser. Runda och takformade glasunderlägg delar gruppen "6 för 180 kr" och går därför bara att köpa sex åt gången. Priset räknas i databasen när beställningen läggs, inte i webbläsaren.
 - **Swish:** beställningssidan visar en QR-kod och en Öppna Swish-knapp med Swish egen länk (`app.swish.nu`). Belopp och meddelandet `Julsaker 6C order XXXX` är ifyllda och låsta. Ordernumret är fyra tecken utan sådana som går att blanda ihop (inga O/0 eller I/1).
 - **Barnen:** föräldrarna skriver barnets namn själva. Klasslistan finns aldrig på sidan. På adminsidans flik *Barn* stämmer Joel av namnen och kan markera dem som *Finns i klassen* eller *Oklart, maila*.
@@ -64,8 +80,24 @@ Tills riktiga bilder finns visas färgade rutor med motivets initialer. Lägg bi
 
 Artiklar med `matris = true` visas som kolumner i motivtabellen. Övriga får en egen rad per variant under *Till paketen och granen*.
 
+## Ändra databasen
+
+Varje ändring blir en ny fil i `supabase/migrations/` med datum och tid först i namnet, till exempel `20261210120000_rabattkod.sql`. En fil som redan har körts ändras aldrig. Filerna ska tåla att köras två gånger (`if not exists`, `create or replace`). `npm test` bygger upp databasen från alla filer i ordning och kör dem en gång till.
+
+## Publicera
+
+Ändringar görs och testas på grenen `utveckling` och testadressen. Varje publicering till `main` kostar 15 Netlify-krediter, så flera ändringar samlas till en publicering.
+
+1. **Tester:** `npm test` och `python3 tests/webb/kor.py` går igenom lokalt, och GitHub Actions är grön för `utveckling`.
+2. **Testadressen:** det nya är provat där mot testdatabasen.
+3. **Databasen:** kör de migreringar som inte har körts i produktion (jämför `list_migrations` med mappen). Gör det strax före steg 5, eftersom den nuvarande sidan måste tåla den nya databasen en kort stund.
+4. **Edge-funktionen:** om `supabase/functions/` har ändrats, publicera den i produktionsprojektet.
+5. **Sidan:** slå ihop `utveckling` till `main` och pusha. Netlify publicerar på någon minut.
+6. **Kontroll:** öppna den riktiga adressen, kolla att versionen i sidfoten är den nya, logga in, lägg en beställning och se den på adminsidan.
+7. **Städa:** avbryt testbeställningen.
+
 ## Att tänka på
 
 - Supabases gratisprojekt pausas efter en vecka utan aktivitet. Det går att starta igen från Supabase.
-- Startdatan i `schema.sql` och demodatan i `web/js/data.js` ska hållas lika.
+- Startdatan i grundmigreringen och demodatan i `web/js/data.js` ska hållas lika.
 - Radera uppgifterna när försäljningen är klar och redovisad.

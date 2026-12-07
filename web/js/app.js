@@ -4,7 +4,7 @@
 // Allt sortiment, alla priser och allt lager kommer från katalogen (api.katalog()).
 import { skapaApi, DEMO, DEMOKOD } from "./api.js";
 import { prisaKorg, pristext, kostnader, styckpris } from "./pricing.js";
-import { esc, kr, datum, statusPill, bild, kortPlatshallare, varuText, toast, bekraftat, utgangen, reservationSlut, RESERVATION_MIN } from "./ui.js";
+import { esc, kr, datum, statusPill, bild, kortPlatshallare, varuText, toast, bekraftat, utgangen, reservationSlut, RESERVATION_MIN, versionText } from "./ui.js";
 import { swishLank, swishQrSvg, swishMeddelande, snyggtNummer } from "./swish.js";
 import { CONFIG } from "./config.js";
 
@@ -676,7 +676,7 @@ async function render() {
   }
   ritaMeny(aktiv);
   ritaKorg(route === "vara" ? "vara" : route || "");
-  document.getElementById("fot").innerHTML = `<span>Julsaker från ${esc(CONFIG.klass)}. Överskottet går till klassresan.</span>${admin ? '<a href="admin.html">Admin</a>' : ""}`;
+  document.getElementById("fot").innerHTML = `<span>Julsaker från ${esc(CONFIG.klass)}. Överskottet går till klassresan.</span><span class="fot-hoger"><span class="version">${esc(versionText())}</span>${admin ? '<a href="admin.html">Admin</a>' : ""}</span>`;
 }
 
 async function uppdateraKatalog() { katalog = await api.katalog(); stadaKorg(); }
@@ -797,11 +797,11 @@ async function start() {
     const d = document.getElementById("demo");
     d.hidden = false;
     d.innerHTML = `<div class="wrap">Demoläge: inget skickas eller sparas på riktigt. Inloggningskoden är <b>${DEMOKOD}</b>.</div>`;
-  } else if (location.hostname.startsWith("utveckling--")) {
-    // Testadressen (grenen utveckling) använder den riktiga databasen.
+  } else if (CONFIG.miljo === "test") {
+    // Testadressen (grenen utveckling) har en egen databas.
     const d = document.getElementById("demo");
     d.hidden = false;
-    d.innerHTML = `<div class="wrap">Testversion. Beställningar här hamnar i den riktiga databasen, så avbryt dem efteråt.</div>`;
+    d.innerHTML = `<div class="wrap">Testversion med en egen testdatabas. Beställningar här påverkar inte den riktiga försäljningen. Mejl går bara till testadresser.</div>`;
   }
   await Promise.all([uppdateraKatalog(), laddaSession()]);
   forraAntal = antalIKorg();

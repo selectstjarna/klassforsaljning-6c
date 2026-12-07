@@ -1,10 +1,12 @@
-// Kör supabase/schema.sql i PGlite (Postgres i Node) med en attrapp av Supabase auth och testar
-// priser, lager och radreglerna. Kör: npm install && npm test
+// Kör migreringarna i supabase/migrations i ordning i PGlite (Postgres i Node), med en attrapp av
+// Supabase auth, och testar priser, lager, betalflödet och radreglerna. Kör: npm install && npm test
 import { PGlite } from "@electric-sql/pglite";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 
 const db = new PGlite();
-const schema = readFileSync(process.argv[2], "utf8");
+const mapp = process.argv[2] || "supabase/migrations";
+const migreringar = readdirSync(mapp).filter(f => f.endsWith(".sql")).sort();
+const schema = migreringar.map(f => readFileSync(`${mapp}/${f}`, "utf8")).join("\n");
 let fel = 0;
 const ok = (cond, msg) => { console.log((cond ? "OK   " : "FEL  ") + msg); if (!cond) fel++; };
 
@@ -22,7 +24,7 @@ await db.exec(`
 await db.exec(schema);
 ok((await db.query("select count(*)::int n from variant where bild is null")).rows[0].n === 0, "alla varianter har foto redan efter första körningen");
 await db.exec(schema); // ska gå att köra två gånger
-ok(true, "schemat kördes två gånger");
+ok(true, `migreringarna (${migreringar.length} st) tål att köras två gånger`);
 {
   const q = async sql => (await db.query(sql)).rows[0];
   ok((await q("select sum(antal_totalt)::int n from variant where artikel_id='morka'")).n === 68, "mörka hängen enligt inventeringen: 68");
@@ -182,6 +184,10 @@ ok(/inte kvar/.test(err(r)), "Joel kan inte heller markera den betald när varan
 // profilen: namn utan barn behåller tidigare barn
 r = await as("anna", "select barn from spara_profil('Anna Ek', null)");
 ok((r.rows?.[0]?.barn || []).includes("Maja"), "spara namn utan barn behåller barnen");
+
+// Hjälpfunktionerna går inte att anropa utifrån
+r = await as("anna", "select kontrollera_lager($1, 'x')", [o3.id]);
+ok(/permission denied/.test(err(r)), "kontrollera_lager kan inte anropas av en inloggad");
 
 console.log(fel ? `\n${fel} fel` : "\nAllt gick igenom");
 process.exit(fel ? 1 : 0);

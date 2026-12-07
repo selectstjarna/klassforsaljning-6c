@@ -1,16 +1,28 @@
-// Inställningar för sidan. Lämnas supabaseUrl tom körs sidan i demoläge:
-// allt sparas bara i webbläsaren och inloggningskoden är 123456.
+// Inställningar för sidan. Databasen väljs efter adressen sidan visas på:
+//   rodabergsskolan-6c.netlify.app             → den riktiga databasen (produktion)
+//   utveckling--rodabergsskolan-6c.netlify.app → testdatabasen (grenen utveckling)
+//   allt annat, till exempel localhost          → demoläge, allt sparas bara i webbläsaren
+// Här står bara publika nycklar. De syns ändå för alla som öppnar sidan.
+
+const MILJOER = {
+  "rodabergsskolan-6c.netlify.app": {
+    miljo: "produktion",
+    supabaseUrl: "https://qetugrmfhfwpbqnekmnj.supabase.co",
+    supabaseAnonKey: "sb_publishable_vVvomFS8esch80BbkI25nw_qNLTUQ-W",
+  },
+  "utveckling--rodabergsskolan-6c.netlify.app": {
+    miljo: "test",
+    supabaseUrl: "https://rsmnhnjrahduznszqghs.supabase.co",
+    supabaseAnonKey: "sb_publishable_ilBa-l3ljCwRyeA23QLmqw_XGfRetPb",
+  },
+};
+
+const DEMO_MILJO = { miljo: "demo", supabaseUrl: "", supabaseAnonKey: "" };
+
 export const CONFIG = {
-  // Från Supabase: Project Settings → API Keys (eller Connect). Båda är publika och får ligga här.
-  // Tomma värden ger demoläge.
-  supabaseUrl: "https://qetugrmfhfwpbqnekmnj.supabase.co",
-  supabaseAnonKey: "sb_publishable_vVvomFS8esch80BbkI25nw_qNLTUQ-W",
-
-  // Swish-numret betalningarna går till, bara siffror: 0701234567
+  ...(MILJOER[location.hostname] || DEMO_MILJO),
   swishNummer: "0704419104",
-  // Namnet som Swish visar för numret, så att föräldrarna ser att det är rätt.
   swishNamn: "Joel Wikström",
-
   klass: "6C",
   // Adressen som inloggningskoder och besked om beställningen mejlas från.
   avsandare: "rodabergsskolan6c@gmail.com",

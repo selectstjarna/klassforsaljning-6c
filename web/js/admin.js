@@ -1,6 +1,7 @@
 // Adminsidan: ordrar, packlista per barn, lager och priser, avstämning av barnnamn.
 import { skapaApi, DEMO, DEMOKOD } from "./api.js";
-import { esc, kr, datum, statusPill, varuText, toast, normNamn, STATUS, bekraftat, visadStatus, utgangen } from "./ui.js";
+import { esc, kr, datum, statusPill, varuText, toast, normNamn, STATUS, bekraftat, visadStatus, utgangen, versionText } from "./ui.js";
+import { CONFIG } from "./config.js";
 import { pristext } from "./pricing.js";
 
 const view = document.getElementById("view");
@@ -327,7 +328,12 @@ async function start() {
     d.hidden = false;
     d.innerHTML = `<div class="wrap">Demoläge: alla som loggar in är admin. Ordrarna från Eva, Omar och Lisa är påhittade. <button class="btn small" type="button" id="aterstall">Återställ demon</button></div>`;
     document.getElementById("aterstall").addEventListener("click", async () => { await api.admin.aterstallDemo(); location.reload(); });
+  } else if (CONFIG.miljo === "test") {
+    const d = document.getElementById("demo");
+    d.hidden = false;
+    d.innerHTML = `<div class="wrap">Testversion med en egen testdatabas. Mejl går bara till testadresser och är märkta [TEST].</div>`;
   }
+  document.getElementById("version").textContent = versionText() + (CONFIG.miljo !== "produktion" ? " · " + CONFIG.miljo : "");
   await startInloggad();
 }
 

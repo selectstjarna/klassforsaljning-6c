@@ -1,2 +1,4 @@
 [build]
   publish = "web"
+  # Skriver versionsnumret som syns i sidfoten och på adminsidan.
+  command = "sh verktyg/version.sh"

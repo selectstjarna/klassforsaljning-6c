@@ -1,5 +1,6 @@
 // Små hjälpfunktioner som både föräldrasidan och adminsidan använder.
 export { kr } from "./pricing.js";
+import { VERSION } from "./version.js";
 
 export const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
@@ -7,7 +8,7 @@ const dtf = new Intl.DateTimeFormat("sv-SE", { day: "numeric", month: "short", h
 export const datum = t => t ? dtf.format(new Date(t)) : "";
 
 // En ny beställning håller varorna i så här många minuter. Har köparen inte anmält betalningen
-// till dess släpps de. Samma tid står i supabase/schema.sql (reserverar).
+// till dess släpps de. Samma tid står i supabase/migrations (reserverar).
 export const RESERVATION_MIN = 60;
 export const reservationSlut = b => new Date(new Date(b.skapad).getTime() + RESERVATION_MIN * 60e3);
 export const utgangen = b => b.status === "ny" && reservationSlut(b) <= new Date();
@@ -85,4 +86,12 @@ export function bekraftat(knapp, fraga) {
   knapp.textContent = fraga;
   setTimeout(() => { if (knapp.isConnected) { delete knapp.dataset.armad; knapp.textContent = knapp.dataset.text; } }, 4000);
   return false;
+}
+
+
+// Kort versionstext, till exempel "Version 3f9a2c1 · 7 dec 14:05".
+export function versionText() {
+  if (VERSION.commit === "lokal") return "Version: lokal";
+  const tid = VERSION.byggd ? " · byggd " + VERSION.byggd : "";
+  return `Version ${VERSION.commit}${tid}`;
 }

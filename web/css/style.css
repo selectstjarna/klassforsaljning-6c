@@ -255,3 +255,4 @@ table.grid { width: 100%; border-collapse: collapse; font-variant-numeric: tabul
   .flik-info .gruppbild img { width: 130px; }
 }
 [hidden] { display: none !important; }
+.admin-fot { padding: 24px 12px 32px; font-size: 12px; color: var(--muted); }

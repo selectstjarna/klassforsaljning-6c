@@ -1,4 +1,4 @@
-// Startdata för demoläget. Ska motsvara startdatan i supabase/schema.sql.
+// Startdata för demoläget. Ska motsvara startdatan i supabase/migrations/20261206120000_grund.sql.
 const MOTIV = [
   ["stadsbiblioteket", "Stadsbiblioteket"],
   ["norra-tornen", "Norra tornen"],
@@ -45,7 +45,7 @@ export function startKatalog() {
     { id: "elefantstjarna", namn: "Stjärnhänge med elefant", beskrivning: "Röd stjärna i lera med vit elefant och rött band, i cellofanpåse.", prisgrupp: "elefant", sortering: 65, synlig: true, bild: null },
     { id: "band", namn: "Luciaband / hårband", beskrivning: "Rött sidenband att ha som luciaband eller i håret.", prisgrupp: "band", sortering: 70, synlig: true, bild: null },
   ];
-  // Foton per motiv. Samma lista finns i schema.sql.
+  // Foton per motiv. Samma lista finns i grundmigreringen.
   const FOTON = {
     "ljusa-stadsbiblioteket": "img/ljusa-stadsbiblioteket.jpg",
     "ljusa-norra-tornen": "img/ljusa-norra-tornen.jpg",
