@@ -263,6 +263,11 @@ def s13(t):
 @scenario("S07")
 def s07(t):
     nr = ny_forälder_med_order(t, "admin@exempel.se", "Ada Admin", "Alma Admin")
+    t.oppna("/")
+    t.krav(t.page.locator("#nav .nav-admin").count() == 1, "admin har knappen Admin i menyn")
+    t.page.click("#nav .nav-admin")
+    t.page.wait_for_selector(".tabs")
+    t.kolla("admin.html" in t.page.url, "knappen Admin leder till adminsidan")
     t.admin()
     t.bild("ordrar", hela=True)
     t.page.click('[data-a="filter"][data-f="ny"]')

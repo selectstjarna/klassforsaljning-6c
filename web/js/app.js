@@ -95,6 +95,7 @@ function blandtext(gid) {
 // Små byggstenar
 // ---------------------------------------------------------------------------
 const IKON = {
+  admin: '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M9 10h6M9 14h6M9 18h3"/></svg>',
   korg: '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 8h14l-1.2 11.1a2 2 0 0 1-2 1.9H8.2a2 2 0 0 1-2-1.9z"/><path d="M9 10V6.5a3 3 0 0 1 6 0V10"/></svg>',
   person: '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="8" r="3.8"/><path d="M4.5 20.5c.6-4 3.7-6.2 7.5-6.2s6.9 2.2 7.5 6.2"/></svg>',
   kvitto: '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/></svg>',
@@ -399,6 +400,7 @@ function ritaMeny(aktiv) {
   const rakn = (x, varn) => x ? `<span class="rakn${varn ? " varn" : ""}">${x}</span>` : "";
   const cur = id => aktiv === id ? ' aria-current="page"' : "";
   nav.innerHTML = `
+    ${admin ? `<a href="admin.html" class="nav-admin" aria-label="Till adminsidan"><span class="ikon">${IKON.admin}</span><span class="etikett">Admin</span></a>` : ""}
     <a href="#/" class="nav-sortiment"${cur("")}>Sortiment</a>
     <a href="#/mina"${cur("mina")} aria-label="Mina beställningar${p ? `, ${p} pågående${obetalda ? ", väntar på betalning" : ""}` : ""}">
       <span class="ikon">${IKON.kvitto}${rakn(p, obetalda)}</span><span class="etikett"><span class="lang">Mina beställningar</span><span class="kort">Beställningar</span></span></a>

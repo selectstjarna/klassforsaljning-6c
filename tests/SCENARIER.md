@@ -127,6 +127,7 @@ Förväntat
 - **Körs:** automatiskt
 
 Steg
+0. Går till adminsidan med knappen **Admin** i menyn på köpsidan.
 1. Filtrerar och söker bland ordrarna.
 2. Markerar en order som betald och ångrar.
 3. Öppnar packlistan.
@@ -135,6 +136,7 @@ Steg
 6. Avbryter en order.
 
 Förväntat
+- Den som är admin ser knappen Admin i menyn och kommer till adminsidan med den. Andra ser den inte.
 - Filtren och sökningen visar rätt rader.
 - Ångra går tillbaka till Väntar på betalning.
 - Packlistan har en påse per order, märkt med ordernummer och köpare, grupperad per barn i bokstavsordning.
