@@ -39,7 +39,7 @@ Steg
 5. Skriver en kommentar och lägger beställningen.
 
 Förväntat
-- Startsidan visar två stora bilder på hängen och en julstjärna i en julgran, under introtexten. Loggan säger 6C · Rödabergsskolan (på mobilen bara 6C, skolan står i sidfoten).
+- Startsidan visar två stora bilder på hängen och en julstjärna i en julgran, under introtexten. Sidhuvudet säger "Rödabergsskolan – klass 6C" (på mobilen på två rader) och rubriken "Julförsäljning – klass 6C". Texten säger att motiven är framtagna särskilt för klassen. Sidan blir inte bredare än skärmen.
 - Lagret visas på varukorten bara när det är 5 eller färre kvar ("Bara 3 kvar").
 - Menyn visar **Logga in** innan inloggningen och köparens förnamn efteråt.
 - Varukorgsikonen i menyn visar antalet varor.

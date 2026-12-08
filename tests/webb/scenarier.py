@@ -33,7 +33,9 @@ def s01(t):
     t.oppna("/")
     t.kolla("Logga in" in t.meny(), "menyn visar Logga in")
     t.kolla(t.page.locator(".statusrad").count() == 0, "ingen hälsning när man inte är inloggad")
-    t.kolla(("rödabergsskolan" in t.text(".logo").lower() or t.enhet == "mobil") and "Rödabergsskolan" in t.page.inner_text("body") and t.page.locator(".intro .overrad").count() == 0, "skolans namn står i loggan (på mobilen i sidfoten), ingen extra rad ovanför rubriken")
+    t.kolla("rödabergsskolan" in t.text(".logo").lower() and "klass 6c" in t.text(".logo").lower() and "Julförsäljning – klass 6C" in t.text("h1"), "sidhuvudet säger Rödabergsskolan – klass 6C och rubriken Julförsäljning – klass 6C")
+    t.kolla("framtagna särskilt för klassen" in t.text(".intro"), "texten säger att motiven är framtagna för klassen")
+    t.kolla(t.page.evaluate("document.documentElement.scrollWidth") <= t.page.viewport_size["width"], "sidan är inte bredare än skärmen")
     sort = t.text(".rutnat")
     t.kolla("19 kvar" not in sort and "Bara 3 kvar" in sort, "lagret visas bara när det är 5 eller färre kvar")
     bilder = t.page.locator(".intro-bilder img")
@@ -98,6 +100,7 @@ def s02(t):
     s = t.text(".statusrad")
     t.kolla("Hej Bo" in s and nr1 in s, "startsidan hälsar och visar den obetalda ordern")
     t.kolla(t.rakn("#/mina") == 1, "menyn visar en pågående beställning")
+    t.kolla(t.page.evaluate("document.documentElement.scrollWidth") <= t.page.viewport_size["width"], "menyn får plats även med knappen Admin")
     t.bild("inloggad-igen")
 
     t.plus(RUND, 3)

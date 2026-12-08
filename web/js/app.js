@@ -183,11 +183,11 @@ function intro() {
   const motiv = new Set(motivArt.flatMap(a => varianterAv(a).map(v => v.motiv))).size;
   const grupper = [...new Set(motivArt.map(a => grupp(a.prisgrupp).namn.toLowerCase()))];
   const text = motivArt.length
-    ? `${stor(lista(grupper))} med Vasastans byggnader.`
+    ? `${stor(lista(grupper))} med Vasastans byggnader. Motiven är framtagna särskilt för klassen.`
     : "Julsaker från klassen.";
   // Den som redan har beställt behöver ingen introduktion på mobilen.
   return `<section class="intro${session && mina.length ? " kort" : ""}">
-    <div class="intro-text"><h1>Julsaker med Vasastansmotiv</h1>
+    <div class="intro-text"><h1>Julförsäljning – klass ${esc(CONFIG.klass)}</h1>
       <p>${esc(text)} Pengarna går till klassresan.</p></div>
     <div class="intro-bilder">
       <img src="img/granen-1.jpg" alt="Hängen och en julstjärna i en julgran" width="600" height="800">
@@ -350,7 +350,7 @@ function ritaKorg(route) {
     </div>
     <div class="mk-mobil">
       ${tipsMobil ? `<div class="mk-tips">${tipsMobil}</div>` : ""}
-      <div class="mk-bar"><a class="mk-sum" href="#/kassa"><span>${n} ${n === 1 ? "vara" : "varor"} i korgen${p.rabatt ? ` · rabatt ${kr(p.rabatt)}` : ""}</span><b>${p.ok ? kr(p.summa) : "–"}</b></a>
+      <div class="mk-bar"><a class="mk-sum" href="#/kassa"><span>${n} ${n === 1 ? "vara" : "varor"}${p.rabatt ? ` · −${kr(p.rabatt)}` : ""}</span><b>${p.ok ? kr(p.summa) : "–"}</b></a>
         ${route === "vara" ? '<a class="knapp" href="#/">Fortsätt handla</a>' : ""}
         <a class="knapp primar" href="#/kassa" data-a="till-kassan">Till kassan</a></div>
     </div></div>`;
@@ -700,7 +700,7 @@ async function render() {
   }
   ritaMeny(aktiv);
   ritaKorg(route === "vara" ? "vara" : route || "");
-  document.getElementById("fot").innerHTML = `<span>Julsaker från klass ${esc(CONFIG.klass)}${CONFIG.skola ? ", " + esc(CONFIG.skola) : ""}</span><span class="fot-hoger"><span class="version">${esc(versionText())}</span>${admin ? '<a href="admin.html">Admin</a>' : ""}</span>`;
+  document.getElementById("fot").innerHTML = `<span>Julförsäljning, klass ${esc(CONFIG.klass)}${CONFIG.skola ? ", " + esc(CONFIG.skola) : ""}</span><span class="fot-hoger"><span class="version">${esc(versionText())}</span>${admin ? '<a href="admin.html">Admin</a>' : ""}</span>`;
 }
 
 async function uppdateraKatalog() { katalog = await api.katalog(); stadaKorg(); }
@@ -816,9 +816,9 @@ view.addEventListener("submit", async e => {
 
 async function start() {
   api = await skapaApi();
-  // Skolans namn får inte plats i loggan på mobilen; där står det i sidfoten.
-document.getElementById("logo-klass").innerHTML = esc(CONFIG.klass) + (CONFIG.skola ? `<span class="logo-skola"> · ${esc(CONFIG.skola)}</span>` : "");
-  document.title = "Julsaker från " + CONFIG.klass;
+  document.getElementById("logo-skola").textContent = CONFIG.skola || "Julförsäljning";
+document.getElementById("logo-klass").textContent = "klass " + CONFIG.klass;
+  document.title = "Julförsäljning – klass " + CONFIG.klass;
   if (DEMO) {
     const d = document.getElementById("demo");
     d.hidden = false;

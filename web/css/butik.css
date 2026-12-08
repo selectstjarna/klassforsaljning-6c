@@ -36,10 +36,11 @@ img { display: block; max-width: 100%; }
 .topp { background: var(--yta); border-bottom: 1px solid var(--linje); position: sticky; top: 0; z-index: 20; }
 .topp-in { display: flex; align-items: center; gap: 16px; min-height: 64px; }
 .logo { display: flex; align-items: center; gap: 10px; text-decoration: none; color: var(--text); margin-right: auto; }
-.logo-mark { flex: none; }
-.logo-text { display: flex; flex-direction: column; line-height: 1.05; }
-.logo-text b { font-family: var(--serif); font-size: 21px; font-weight: 700; letter-spacing: -.01em; }
-.logo-text > span { font-size: 11.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--mut); margin-top: 2px; }
+/* "Rödabergsskolan – klass 6C": på en rad på dator, två rader på mobilen */
+.logo-text { display: flex; align-items: baseline; gap: .4em; font-family: var(--serif); font-size: 21px; line-height: 1.1; letter-spacing: -.01em; }
+.logo-text b { font-weight: 700; }
+.logo-text > span { font-weight: 400; color: #3C4541; }
+.logo-text > span::before { content: "– "; }
 #nav { display: flex; align-items: center; gap: 4px; }
 #nav a { display: inline-flex; align-items: center; gap: 8px; padding: 8px 12px; border-radius: var(--r); color: var(--text);
   text-decoration: none; font-weight: 600; font-size: 14px; white-space: nowrap; min-height: 42px; }
@@ -363,7 +364,8 @@ body.korgrad #toast { bottom: 120px; }
   .mk-sum { flex: 1; display: grid; text-decoration: none; color: var(--text); line-height: 1.2; }
   .mk-sum span { font-size: 13px; color: var(--mut); }
   .mk-sum b { font-size: 19px; font-variant-numeric: tabular-nums; }
-  .mk-bar .knapp { min-height: 46px; padding: 0 18px; }
+  .mk-bar .knapp { min-height: 46px; padding: 0 14px; white-space: nowrap; }
+  .mk-sum { min-width: 0; }
   body.korgrad .sida { padding-bottom: 150px; }
   .kassa { grid-template-columns: minmax(0, 1fr) 340px; gap: 20px; }
   .rutnat { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -378,10 +380,10 @@ body.korgrad #toast { bottom: 120px; }
   .sida { padding-top: 14px; }
   .topp-in { min-height: 56px; gap: 6px; }
   .logo { gap: 8px; }
-  .logo-mark { width: 26px; height: 26px; }
-  .logo-text b { font-size: 18px; }
-  .logo-text > span { font-size: 10px; }
-  .logo-text .logo-skola { display: none; }
+  .logo-text { flex-direction: column; gap: 0; font-size: 16px; }
+  #nav .nav-admin .etikett { display: none; }  /* admin ser bara ikonen, så att menyn får plats */
+  .logo-text > span { font-family: var(--font); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--mut); margin-top: 2px; }
+  .logo-text > span::before { content: none; }
   #nav { gap: 0; }
   #nav .nav-sortiment { display: none; }
   #nav a { flex-direction: column; gap: 1px; padding: 5px 7px; min-height: 48px; font-size: 11px; justify-content: center; }
