@@ -67,7 +67,8 @@ ok(await pris("coasters", 4) === 12000, "4 glasunderlägg 120 kr");
 ok(await pris("coasters", 5) === 15500, "5 glasunderlägg 120 + 35 = 155 kr");
 ok(await pris("coasters", 6) === 19000, "6 glasunderlägg 120 + 70 = 190 kr (6 för 180 finns inte längre)");
 ok(await pris("coasters", 8) === 24000, "8 glasunderlägg 2 × 120 = 240 kr");
-ok(await pris("elefant", 1) === 4000, "stjärnhänge med elefant 40 kr");
+ok(await pris("elefant", 1) === 4500, "stjärnhänge med elefant 45 kr");
+ok(await pris("band", 1) === 1500, "luciaband 15 kr");
 ok(await pris("kakformar", 3) === 12000, "3 kakformar 120 kr");
 ok(await pris("etiketter", 2) === 13000, "två 10-pack etiketter 130 kr");
 

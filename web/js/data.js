@@ -30,8 +30,8 @@ export function startKatalog() {
     { prisgrupp: "kakformar", antal: 3, pris_ore: 12000 },
     { prisgrupp: "etiketter", antal: 1, pris_ore: 6500 },
     { prisgrupp: "stjarnor", antal: 1, pris_ore: 10000 },
-    { prisgrupp: "elefant", antal: 1, pris_ore: 4000 },
-    { prisgrupp: "band", antal: 1, pris_ore: 3500 },
+    { prisgrupp: "elefant", antal: 1, pris_ore: 4500 },
+    { prisgrupp: "band", antal: 1, pris_ore: 1500 },
   ];
   const artiklar = [
     { id: "ljusa", matris: true, efterbestallning: true, namn: "Ljusa hängen", beskrivning: "Julgranshänge i ljus björkplywood, med rött band.", prisgrupp: "hangen", sortering: 10, synlig: true, bild: null },
