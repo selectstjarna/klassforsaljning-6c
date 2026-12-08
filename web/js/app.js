@@ -188,6 +188,9 @@ function intro() {
     <div class="intro-text"><p class="overrad">Klass ${esc(CONFIG.klass)} säljer</p>
       <h1>Julsaker med Vasastansmotiv</h1>
       <p>${esc(text)} Pengarna går till klassresan.</p></div>
+    <div class="intro-bilder">
+      <img src="img/granen-1.jpg" alt="Hängen och en julstjärna i en julgran" width="600" height="800">
+      <img src="img/granen-2.jpg" alt="Hängen i en julgran med ljus" width="600" height="800"></div>
     <ol class="sa-funkar">
       <li><span><b>Välj</b> <span>varor och motiv</span></span></li>
       <li><span><b>Beställ</b> <span>och betala med Swish</span></span></li>

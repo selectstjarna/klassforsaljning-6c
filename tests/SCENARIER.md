@@ -39,6 +39,7 @@ Steg
 5. Skriver en kommentar och lägger beställningen.
 
 Förväntat
+- Startsidan visar två bilder på hängen och en julstjärna i en julgran, bredvid introtexten (på mobilen under den).
 - Menyn visar **Logga in** innan inloggningen och köparens förnamn efteråt.
 - Varukorgsikonen i menyn visar antalet varor.
 - Profilen frågar efter köparens namn och barnets förnamn. Det går inte att gå vidare utan båda.

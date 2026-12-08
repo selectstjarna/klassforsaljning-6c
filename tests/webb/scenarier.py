@@ -33,6 +33,8 @@ def s01(t):
     t.oppna("/")
     t.kolla("Logga in" in t.meny(), "menyn visar Logga in")
     t.kolla(t.page.locator(".statusrad").count() == 0, "ingen hälsning när man inte är inloggad")
+    bilder = t.page.locator(".intro-bilder img")
+    t.kolla(bilder.count() == 2 and all(bilder.nth(i).evaluate("i => i.complete && i.naturalWidth > 0") for i in range(2)), "startsidan visar de två bilderna från granen")
     t.plus(LJUS, 2)
     t.plus(MORK)
     t.kolla(t.rakn("#/kassa") == 3, f"varukorgen i menyn visar 3 (visar {t.rakn('#/kassa')})")

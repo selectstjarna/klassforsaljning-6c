@@ -119,6 +119,10 @@ body.med-korg #cartbar { position: sticky; top: 88px; }
 
 /* ---------- Intro ---------- */
 .intro { display: grid; gap: 14px; padding-bottom: 22px; border-bottom: 1px solid var(--linje); margin-bottom: 18px; }
+.intro { grid-template-columns: 1fr auto; column-gap: 28px; }
+.intro-text, .sa-funkar { grid-column: 1; }
+.intro-bilder { grid-column: 2; grid-row: 1 / span 2; display: flex; gap: 10px; align-self: start; }
+.intro-bilder img { width: 165px; height: 220px; object-fit: cover; border-radius: var(--r); display: block; }
 .intro h1 { font-family: var(--serif); font-size: 34px; letter-spacing: -.01em; margin: 6px 0 10px; }
 .intro p:not(.overrad) { color: #3C4541; max-width: 56ch; }
 .sa-funkar { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); counter-reset: s; border: 1px solid var(--linje); border-radius: var(--r); background: var(--yta); }
@@ -391,6 +395,9 @@ body.korgrad #toast { bottom: 120px; }
   .statusrad .knapp { width: 100%; }
 
   .intro { grid-template-columns: 1fr; gap: 14px; padding-bottom: 16px; margin-bottom: 14px; }
+  .intro-bilder { grid-column: 1; grid-row: auto; }
+  .intro-bilder img { flex: 1; width: 0; height: 150px; }
+  .intro.kort .intro-bilder { display: none; }
   .intro h1 { font-size: 26px; margin: 4px 0 6px; }
   .intro p:not(.overrad) { font-size: 14.5px; }
   .sa-funkar li { padding: 8px 8px; font-size: 13px; gap: 6px; }
