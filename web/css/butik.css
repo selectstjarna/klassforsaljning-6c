@@ -119,10 +119,9 @@ body.med-korg #cartbar { position: sticky; top: 88px; }
 
 /* ---------- Intro ---------- */
 .intro { display: grid; gap: 14px; padding-bottom: 22px; border-bottom: 1px solid var(--linje); margin-bottom: 18px; }
-.intro { grid-template-columns: 1fr auto; column-gap: 28px; }
-.intro-text, .sa-funkar { grid-column: 1; }
-.intro-bilder { grid-column: 2; grid-row: 1 / span 2; display: flex; gap: 10px; align-self: start; }
-.intro-bilder img { width: 165px; height: 220px; object-fit: cover; border-radius: var(--r); display: block; }
+/* Bilder från granen: stora, så att man ser hur hängena ser ut på riktigt */
+.intro-bilder { display: flex; gap: 12px; }
+.intro-bilder img { flex: 1; width: 0; height: 400px; object-fit: cover; border-radius: var(--r); display: block; }
 .intro h1 { font-family: var(--serif); font-size: 34px; letter-spacing: -.01em; margin: 6px 0 10px; }
 .intro p:not(.overrad) { color: #3C4541; max-width: 56ch; }
 .sa-funkar { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); counter-reset: s; border: 1px solid var(--linje); border-radius: var(--r); background: var(--yta); }
@@ -139,17 +138,17 @@ body.med-korg #cartbar { position: sticky; top: 88px; }
 .vaxla button[aria-pressed="true"] { background: var(--gran); color: #fff; }
 
 /* ---------- Rutnätet ---------- */
-.rutnat { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
+.rutnat { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
 .ruta { display: flex; flex-direction: column; background: var(--yta); border: 1px solid var(--linje); border-radius: var(--r); overflow: hidden;
   text-decoration: none; color: var(--text); transition: box-shadow .15s, border-color .15s; }
 .ruta:hover { box-shadow: var(--skugga); border-color: #D3CEC3; }
 .ruta:hover .ruta-namn { text-decoration: underline; text-underline-offset: 3px; }
-.ruta-bild { position: relative; aspect-ratio: 1; background: var(--bildbg); overflow: hidden; }
+.ruta-bild { position: relative; aspect-ratio: 4 / 3; background: var(--bildbg); overflow: hidden; }
 .ruta-bild img { width: 100%; height: 100%; object-fit: cover; }
 .ruta.slut .ruta-bild img { opacity: .45; filter: grayscale(.6); }
 .i-korg { position: absolute; left: 10px; top: 10px; display: inline-flex; align-items: center; gap: 5px; background: var(--gran); color: #fff;
   font-size: 12.5px; font-weight: 700; padding: 3px 9px 3px 7px; border-radius: 20px; }
-.ruta-text { display: grid; gap: 5px; padding: 12px 14px 14px; }
+.ruta-text { display: grid; gap: 5px; padding: 9px 11px 11px; }
 .ruta-namn { font-weight: 700; font-size: 16px; }
 .ruta-pris { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-variant-numeric: tabular-nums; }
 .ruta-pris > b { font-size: 16px; margin-right: 2px; }
@@ -395,8 +394,8 @@ body.korgrad #toast { bottom: 120px; }
   .statusrad .knapp { width: 100%; }
 
   .intro { grid-template-columns: 1fr; gap: 14px; padding-bottom: 16px; margin-bottom: 14px; }
-  .intro-bilder { grid-column: 1; grid-row: auto; }
-  .intro-bilder img { flex: 1; width: 0; height: 150px; }
+  .intro-bilder { gap: 10px; }
+  .intro-bilder img { height: 230px; }
   .intro.kort .intro-bilder { display: none; }
   .intro h1 { font-size: 26px; margin: 4px 0 6px; }
   .intro p:not(.overrad) { font-size: 14.5px; }
@@ -410,7 +409,6 @@ body.korgrad #toast { bottom: 120px; }
   .vaxla button { padding: 6px 9px; }
 
   .rutnat { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-  .ruta-bild { aspect-ratio: 1; }
   .ruta-text { padding: 9px 10px 11px; gap: 4px; }
   .ruta-namn { font-size: 14.5px; line-height: 1.25; }
   .ruta-pris > b { font-size: 15px; }
